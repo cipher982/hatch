@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -780,5 +781,95 @@ printf '%s\n' '{"event":"result","result":{"conversation_id":"conv-test","status
 	}
 	if audit.Observed != 1 || audit.Unsafe != 0 || audit.UnexplainedUnsafe != 0 || !audit.Passed() {
 		t.Fatalf("expected passing field audit, got %#v", audit)
+	}
+}
+
+// A provider that writes its transcript into its normal store gets a Longhouse
+// label while the run is still going, keyed by the session id the provider
+// reports, whether or not an agent started the run.
+func TestProviderStoreRunWritesSessionLabelBeforeExit(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("LONGHOUSE_HOME", "")
+	if err := os.MkdirAll(filepath.Join(home, ".longhouse"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	label := filepath.Join(home, ".longhouse", "provider-session-metadata", "antigravity", "conv-label.json")
+	seen := filepath.Join(t.TempDir(), "seen")
+	fakeAgy := filepath.Join(t.TempDir(), "agy")
+	script := `#!/bin/sh
+printf '%s\n' '{"event":"init","conversation_id":"conv-label","init":{}}'
+i=0
+while [ ! -f "` + label + `" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+[ -f "` + label + `" ] && cp "` + label + `" "` + seen + `"
+printf '%s\n' '{"event":"result","result":{"conversation_id":"conv-label","status":"SUCCESS","response":"ok\n"}}'
+`
+	if err := os.WriteFile(fakeAgy, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	caller := "0F1E2D3C-4B5A-4697-8877-665544332211"
+	result := NewCoordinator(NewStore(filepath.Join(t.TempDir(), "runs"))).Execute(Request{
+		Surface: "gemini", Backend: "antigravity", Provider: "google", Model: "gemini-4-neon-medium",
+		Prompt: "Reply PONG", Timeout: 10 * time.Second, Automation: false,
+		Provenance: &Provenance{CallerCWD: home, CallerKind: "longhouse", CallerSessionID: caller},
+		Invocation: provider.Invocation{
+			Argv: []string{fakeAgy}, RedactedArgv: []string{fakeAgy}, StreamFormat: "jsonl", Adapter: "antigravity",
+			ReasoningPolicy:       provider.ReasoningPolicy{Source: "unsupported", Support: "unsupported"},
+			SetEnv:                map[string]string{},
+			TranscriptPersistence: provider.TranscriptProviderStore,
+		},
+	})
+	if !result.OK || result.Run == nil {
+		t.Fatalf("result = %#v", result)
+	}
+	data, err := os.ReadFile(seen)
+	if err != nil {
+		t.Fatalf("label did not exist while the provider ran: %v", err)
+	}
+	var got map[string]string
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"provider": "antigravity", "provider_session_id": "conv-label", "origin_kind": "hatch_automation",
+		"launch_actor": "automation", "launch_surface": "hatch", "hatch_run_id": result.Run.RunID,
+		"parent_longhouse_session_id": strings.ToLower(caller),
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("label = %v, want %v", got, want)
+	}
+	info, err := os.Stat(label)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("label mode = %v, %v", info, err)
+	}
+	if leftovers, _ := filepath.Glob(filepath.Join(filepath.Dir(label), ".*.tmp")); len(leftovers) != 0 {
+		t.Fatalf("temporary label files left behind: %v", leftovers)
+	}
+}
+
+// No label without a provider-store transcript, and none for a user without
+// Longhouse.
+func TestSessionLabelerSkipsSuppressedRunsAndMissingLonghouse(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("LONGHOUSE_HOME", "")
+	store := provider.Invocation{Adapter: "antigravity", TranscriptPersistence: provider.TranscriptProviderStore}
+	if newSessionLabeler(store, "run", nil) != nil {
+		t.Fatal("labeler without a Longhouse home")
+	}
+	if err := os.MkdirAll(filepath.Join(home, ".longhouse"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	suppressed := provider.Invocation{Adapter: "claude", TranscriptPersistence: provider.TranscriptSuppressed}
+	if newSessionLabeler(suppressed, "run", nil) != nil {
+		t.Fatal("labeler for a suppressed transcript")
+	}
+	labeler := newSessionLabeler(store, "run", &Provenance{CallerKind: "cli", CallerSessionID: "not-a-longhouse-id"})
+	if labeler == nil || labeler.parent != "" {
+		t.Fatalf("labeler = %#v", labeler)
+	}
+	labeler.write("../escape")
+	if labeler.written != "" || labeler.firstErr == nil {
+		t.Fatal("unsafe session id was labelled")
 	}
 }

@@ -44,7 +44,18 @@ type Invocation struct {
 	// names the Agent Home guard runner (~/.config/dcg/hook-runner) it asks
 	// before every bash command.
 	PiDCGRunner string
+	// TranscriptPersistence says whether the provider writes this run's
+	// transcript into its normal store: TranscriptSuppressed when a flag keeps
+	// it from writing one, TranscriptProviderStore when the CLI has no such
+	// flag. Longhouse imports a provider-store transcript like any session, so
+	// Hatch labels it (see run.writeSessionLabel).
+	TranscriptPersistence string
 }
+
+const (
+	TranscriptSuppressed    = "suppressed"
+	TranscriptProviderStore = "provider_store"
+)
 
 func PreparePrompt(prompt string) string {
 	return boundedRunContract + "\n\nUser task:\n" + prompt
@@ -89,7 +100,7 @@ func buildInvocation(req Request, policy ReasoningPolicy) (Invocation, error) {
 		}
 		return redactInvocation(Invocation{
 			Argv: argv, Stdin: []byte(prompt), StreamFormat: streamFormat, Adapter: adapter,
-			ReasoningPolicy: policy,
+			ReasoningPolicy: policy, TranscriptPersistence: TranscriptSuppressed,
 			UnsetEnv: []string{
 				"OPENAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_API_KEY", "ANTHROPIC_API_KEY",
 				"ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK",
@@ -104,6 +115,7 @@ func buildInvocation(req Request, policy ReasoningPolicy) (Invocation, error) {
 		argv := []string{"cursor-agent", "--print", "--trust", "--model", model, "--output-format", "stream-json", "--force"}
 		invocation := Invocation{
 			Argv: append(argv, prompt), StreamFormat: "jsonl", Adapter: "cursor", ReasoningPolicy: policy, SetEnv: map[string]string{},
+			TranscriptPersistence: TranscriptProviderStore,
 			UnsetEnv: []string{
 				"OPENAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN",
 				"ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK",
@@ -130,7 +142,7 @@ func buildInvocation(req Request, policy ReasoningPolicy) (Invocation, error) {
 		}
 		return redactInvocation(Invocation{
 			Argv: argv, Stdin: []byte(prompt), StreamFormat: "text", Adapter: "raw",
-			ReasoningPolicy: policy,
+			ReasoningPolicy: policy, TranscriptPersistence: TranscriptSuppressed,
 			// codex exec bills CODEX_API_KEY even when ~/.codex holds David's
 			// ChatGPT login, and never writes the key into that login.
 			SetEnv:   map[string]string{"CODEX_API_KEY": req.APIKey},
@@ -147,7 +159,7 @@ func buildInvocation(req Request, policy ReasoningPolicy) (Invocation, error) {
 		argv := []string{"agy", "--dangerously-skip-permissions", "--output-format", "stream-json", "--model", model, "-p", prompt}
 		return redactInvocation(Invocation{
 			Argv: argv, StreamFormat: "jsonl", Adapter: "antigravity", ReasoningPolicy: policy,
-			SetEnv: map[string]string{},
+			SetEnv: map[string]string{}, TranscriptPersistence: TranscriptProviderStore,
 			UnsetEnv: []string{
 				"OPENAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_API_KEY", "ANTHROPIC_API_KEY",
 				"ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_OAUTH_TOKEN", "ANTHROPIC_BASE_URL",

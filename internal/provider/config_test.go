@@ -386,3 +386,37 @@ func TestPiOpenCodeGoDeepSeekIsDeclaredAndKeyedByOpenCodeKey(t *testing.T) {
 		t.Fatalf("an inherited OPENCODE_API_KEY must be unset first: %#v", invocation.UnsetEnv)
 	}
 }
+
+// Every backend declares whether its transcript lands in the provider's normal
+// store. A store transcript is imported by Longhouse, so the backend must also
+// report its session id on a stream line, or Hatch cannot label the session.
+// Dropping a "don't save" flag without this fails here instead of leaking runs
+// into the user's timeline.
+func TestEveryBackendDeclaresTranscriptPersistence(t *testing.T) {
+	cases := []struct {
+		request Request
+		want    string
+		init    map[string]any
+	}{
+		{Request{Backend: "claude", Model: "claude-opus-5-5", Prompt: "p"}, TranscriptSuppressed, nil},
+		{Request{Backend: "codex", Model: "gpt-6.1-sol", Prompt: "p", APIKey: "k"}, TranscriptSuppressed, nil},
+		{Request{Backend: "pi", Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "k"}, TranscriptSuppressed, nil},
+		{Request{Backend: "omp", Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "k"}, TranscriptSuppressed, nil},
+		{Request{Backend: "cursor", Model: "grok-4.7-high", Prompt: "p"}, TranscriptProviderStore,
+			map[string]any{"type": "system", "subtype": "init", "session_id": "cursor-id"}},
+		{Request{Backend: "antigravity", Model: "gemini-4-neon-medium", Prompt: "p"}, TranscriptProviderStore,
+			map[string]any{"event": "init", "conversation_id": "agy-id"}},
+	}
+	for _, tc := range cases {
+		got, err := Build(tc.request)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.request.Backend, err)
+		}
+		if got.TranscriptPersistence != tc.want {
+			t.Fatalf("%s persistence = %q, want %q", tc.request.Backend, got.TranscriptPersistence, tc.want)
+		}
+		if tc.want == TranscriptProviderStore && NativeSessionID(got.Adapter, tc.init) == "" {
+			t.Fatalf("%s keeps a store transcript but names no session id", tc.request.Backend)
+		}
+	}
+}

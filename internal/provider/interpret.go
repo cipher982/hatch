@@ -57,12 +57,12 @@ func Interpret(adapter string, stdout, stderr []byte) Interpretation {
 			continue
 		}
 		validStructuredEvent = true
+		if id := NativeSessionID(adapter, event); id != "" {
+			result.NativeID, result.NativeIDState = id, "observed"
+		}
 		typeName, _ := event["type"].(string)
 		switch adapter {
 		case "claude":
-			if typeName == "system" && event["subtype"] == "init" {
-				observeSession(&result, event, "session_id")
-			}
 			if typeName == "assistant" {
 				if text := assistantText(event); text != "" {
 					textChunks = append(textChunks, text)
@@ -84,9 +84,6 @@ func Interpret(adapter string, stdout, stderr []byte) Interpretation {
 				result.Error = nestedErrorMessage(event)
 			}
 		case "cursor":
-			if typeName == "system" && event["subtype"] == "init" {
-				observeSession(&result, event, "session_id")
-			}
 			if typeName == "assistant" {
 				if text := assistantText(event); text != "" {
 					textChunks = append(textChunks, text)
@@ -107,9 +104,6 @@ func Interpret(adapter string, stdout, stderr []byte) Interpretation {
 				}
 			}
 		case "pi", "omp":
-			if typeName == "session" {
-				observeSession(&result, event, "id")
-			}
 			if typeName == "message_update" {
 				if delta := piLikeTextDelta(event); delta != "" {
 					textChunks = append(textChunks, delta)
@@ -150,7 +144,6 @@ func Interpret(adapter string, stdout, stderr []byte) Interpretation {
 			payload, _ := event[name].(map[string]any)
 			switch name {
 			case "init":
-				observeSession(&result, event, "conversation_id")
 			case "step_update":
 				if payload["step_type"] == "agent_response" && payload["state"] == "ACTIVE" {
 					if delta, ok := payload["text_delta"].(string); ok && delta != "" {
@@ -247,10 +240,31 @@ func piLikeErrorMessage(event map[string]any) string {
 	return nestedErrorMessage(event)
 }
 
-func observeSession(result *Interpretation, event map[string]any, name string) {
-	if id, ok := event[name].(string); ok && strings.TrimSpace(id) != "" {
-		result.NativeID, result.NativeIDState = id, "observed"
+// NativeSessionID is the provider's own session id when this stream event
+// names it, else "". Interpret and the live session-label writer both use it,
+// so the id Hatch reports and the id it labels cannot drift apart.
+func NativeSessionID(adapter string, event map[string]any) string {
+	typeName, _ := event["type"].(string)
+	key := ""
+	switch adapter {
+	case "claude", "cursor":
+		if typeName == "system" && event["subtype"] == "init" {
+			key = "session_id"
+		}
+	case "pi", "omp":
+		if typeName == "session" {
+			key = "id"
+		}
+	case "antigravity":
+		if event["event"] == "init" {
+			key = "conversation_id"
+		}
 	}
+	if key == "" {
+		return ""
+	}
+	id, _ := event[key].(string)
+	return strings.TrimSpace(id)
 }
 
 func assistantText(event map[string]any) string {

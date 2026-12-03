@@ -81,8 +81,18 @@ separate only: its session files (Claude `--no-session-persistence`, Codex
 user's config and holds the run's `models.json`), Pi/OMP `--no-extensions`
 (Hatch loads its own copy of the DCG extension), and the caller's Longhouse
 session identity, which is dropped from the env so the run's Longhouse hooks
-do not act on the caller's session. Antigravity has no session-dir switch, so
-its runs land in `~/.gemini/antigravity-cli` like any agy session.
+do not act on the caller's session. Antigravity and Cursor have no switch to
+skip their transcript, so their runs land in the provider's normal store
+(`Invocation.TranscriptPersistence = provider_store`). For those Hatch writes a
+Longhouse launch label on the first stream line that names the session and
+again at exit (`internal/run/session_label.go`):
+`<LONGHOUSE_HOME>/provider-session-metadata/<provider>/<session id>.json`, with
+`origin_kind=hatch_automation`, the run id and the caller's Longhouse session.
+Longhouse then records the run hidden from the timeline, under its caller. Every
+run is labelled, including ones started from a terminal. A backend that keeps a
+store transcript must name its session id on the stream
+(`provider.NativeSessionID`); `TestEveryBackendDeclaresTranscriptPersistence`
+enforces it.
 
 Follow-ups: `hatch --resume <run-id> "task"` (also `hatch <model> --resume <run-id> ...`) continues any finished Hatch run on any provider by replaying that run's request and answer from the run store into a fresh run (`internal/run/followup.go`). Native provider sessions are not used (surfaced runs are ephemeral by design, so they cannot be resumed). Model, harness, effort and cwd inherit from the prior run. Zeta (bedrock, cursor) and personal runs never cross (`provider.SurfaceAccount`). Every result has a `follow_up` field. Flags a backend would silently ignore are rejected (`checkFlagSupport`).
 

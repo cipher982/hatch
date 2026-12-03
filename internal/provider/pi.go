@@ -40,11 +40,12 @@ func buildPiLikeInvocation(req Request, policy ReasoningPolicy) (Invocation, err
 	argv = append(argv, PreparePrompt(req.Prompt))
 
 	invocation := Invocation{
-		Argv:            argv,
-		SetEnv:          map[string]string{},
-		StreamFormat:    "jsonl",
-		Adapter:         command,
-		ReasoningPolicy: policy,
+		Argv:                  argv,
+		SetEnv:                map[string]string{},
+		StreamFormat:          "jsonl",
+		Adapter:               command,
+		ReasoningPolicy:       policy,
+		TranscriptPersistence: TranscriptSuppressed,
 		UnsetEnv: []string{
 			"AWS_PROFILE", "AWS_REGION", "AWS_DEFAULT_REGION",
 			"OPENAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_API_KEY", "ANTHROPIC_API_KEY",

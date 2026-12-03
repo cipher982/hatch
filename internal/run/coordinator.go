@@ -124,11 +124,21 @@ func (c Coordinator) Execute(req Request) PublicResult {
 	stdout := newBoundedCapture(publicCaptureLimit)
 	stderr := newBoundedCapture(publicCaptureLimit)
 	stdoutCapture := &captureWriter{memory: stdout, sink: stdoutFile}
+	// Every run that leaves a transcript in the provider's store is labelled,
+	// whether or not anyone watches its progress and whether or not an agent
+	// started it.
+	labeler := newSessionLabeler(req.Invocation, artifact.Manifest.RunID, req.Provenance)
+	var progress *provider.ProgressParser
 	if req.Progress != nil && req.Invocation.Adapter != "" && req.Invocation.Adapter != "raw" {
-		progress := provider.NewProgressParser(req.Invocation.Adapter, req.ProgressLabel)
+		progress = provider.NewProgressParser(req.Invocation.Adapter, req.ProgressLabel)
+	}
+	if labeler != nil || progress != nil {
 		stdoutCapture.observeLine = func(line []byte) {
-			for _, message := range progress.Observe(line) {
-				req.Progress(message)
+			labeler.observeLine(line)
+			if progress != nil {
+				for _, message := range progress.Observe(line) {
+					req.Progress(message)
+				}
 			}
 		}
 	}
@@ -309,6 +319,15 @@ func (c Coordinator) Execute(req Request) PublicResult {
 		outcome = OutcomeSucceededWarnings
 	}
 	resultState.Error = resultErr
+	if labeler != nil {
+		labeler.write(interpretation.NativeID)
+		if labeler.written == "" && labeler.firstErr != nil {
+			warnings = append(warnings, Warning{Code: "capture_persistence_failed", Message: "session label: " + labeler.firstErr.Error()})
+			if outcome == OutcomeSucceeded {
+				outcome = OutcomeSucceededWarnings
+			}
+		}
+	}
 	state := State{
 		Retention: interpretation.Retention, NativeIDState: interpretation.NativeIDState,
 		Capabilities: interpretation.Capabilities,
