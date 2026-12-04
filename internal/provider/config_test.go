@@ -11,8 +11,8 @@ import (
 
 func TestSurfaceCatalogIncludesCurrentOpenRouterSurfaces(t *testing.T) {
 	entries := SurfaceCatalog()
-	if !slices.Contains(entries, CatalogEntry{Surface: "openrouter", Alias: "deepseek", Model: "openrouter/deepseek/deepseek-v4.1-flash-1017"}) ||
-		!slices.Contains(entries, CatalogEntry{Surface: "openrouter", Alias: "glm-5.3-flash", Model: "openrouter/z-ai/glm-5.3-flash"}) {
+	if !catalogHas(entries, "openrouter", "deepseek", "openrouter/deepseek/deepseek-v4.1-flash-1017") ||
+		!catalogHas(entries, "openrouter", "glm-5.3-flash", "openrouter/z-ai/glm-5.3-flash") {
 		t.Fatalf("catalog = %#v", entries)
 	}
 	for _, entry := range entries {
@@ -144,7 +144,7 @@ func TestBuildAdvancedBackendInvocations(t *testing.T) {
 		}
 		wantTail := []string{"--include-partial-messages"}
 		if !reflect.DeepEqual(got.Argv[len(got.Argv)-len(wantTail):], wantTail) || got.Adapter != "claude" ||
-			got.ReasoningPolicy != (ReasoningPolicy{Effort: "low", Source: "default", Support: "native"}) {
+			got.ReasoningPolicy != (ReasoningPolicy{Effort: "medium", Source: "default", Support: "native"}) {
 			t.Fatalf("claude invocation = %#v", got)
 		}
 	})
@@ -250,7 +250,7 @@ func TestBuildAdvancedBackendInvocations(t *testing.T) {
 			if got.SetEnv["AWS_PROFILE"] != "zh-ml-mlengineer" || got.SetEnv["AWS_REGION"] != "us-east-1" {
 				t.Fatalf("%s bedrock env = %#v", backend, got.SetEnv)
 			}
-			if got.ReasoningPolicy != (ReasoningPolicy{Effort: "low", Source: "default", Support: "native"}) {
+			if got.ReasoningPolicy != (ReasoningPolicy{Effort: "medium", Source: "default", Support: "native"}) {
 				t.Fatalf("%s bedrock reasoning = %#v", backend, got.ReasoningPolicy)
 			}
 			if !slices.Contains(got.Argv, "--thinking") {
@@ -320,9 +320,62 @@ func TestPiDeclaresGPT61ModelsMissingFromItsCatalog(t *testing.T) {
 			t.Fatalf("%s must be reported as declared", model)
 		}
 	}
-	for _, model := range []string{"openai/gpt-6-astra", "amazon-bedrock/global.openai.gpt-6-astra", "amazon-bedrock/global.anthropic.claude-sonnet-5-5"} {
-		if config := piConfig(t, model, ""); config != nil {
-			t.Fatalf("%s is in Pi's catalog and needs no models.json: %#v", model, config)
+	// A model in Pi's catalog gets only an override: its full level map.
+	providers := piConfig(t, "amazon-bedrock/global.anthropic.claude-sonnet-5-5", "")
+	override := providers["amazon-bedrock"].(map[string]any)["modelOverrides"].(map[string]any)["global.anthropic.claude-sonnet-5-5"].(map[string]any)
+	if len(override) != 1 || override["thinkingLevelMap"] == nil {
+		t.Fatalf("sonnet override = %#v", override)
+	}
+	// An unsurfaced model Hatch knows nothing about adds nothing.
+	if config := piConfig(t, "amazon-bedrock/global.openai.gpt-6-astra", ""); config != nil {
+		t.Fatalf("unsurfaced model got a models.json: %#v", config)
+	}
+}
+
+// Pi merges a models.json thinkingLevelMap into its catalog entry key by key,
+// so Hatch writes every key: a missing one would fall back to Pi's catalog.
+// Each accepted effort maps to the value sent, everything else to null.
+func TestPiModelsJSONWritesTheFullLevelMap(t *testing.T) {
+	for model := range piModelEfforts {
+		providerName, id, _ := strings.Cut(model, "/")
+		providers := piConfig(t, model, "")
+		entry := providers[providerName].(map[string]any)
+		var levels map[string]any
+		if models, ok := entry["models"].([]any); ok {
+			levels, _ = models[0].(map[string]any)["thinkingLevelMap"].(map[string]any)
+		} else {
+			levels, _ = entry["modelOverrides"].(map[string]any)[id].(map[string]any)["thinkingLevelMap"].(map[string]any)
+		}
+		if len(levels) != len(piThinkingKeys) {
+			t.Fatalf("%s levels = %#v, want every key of %v", model, levels, piThinkingKeys)
+		}
+		efforts, _ := ModelEfforts("pi", model)
+		for _, key := range piThinkingKeys {
+			effort := key
+			if key == "off" {
+				effort = "none"
+			}
+			want := any(nil)
+			if slices.Contains(efforts, effort) {
+				want = effort
+			}
+			if levels[key] != want {
+				t.Fatalf("%s level %s = %#v, want %#v", model, key, levels[key], want)
+			}
+		}
+	}
+}
+
+// Every surfaced Pi or OMP alias must declare its efforts, or a run with no
+// --reasoning-effort falls back to the user's Pi defaultThinkingLevel.
+func TestEverySurfacedPiModelDeclaresEfforts(t *testing.T) {
+	for _, spec := range ModelRegistry {
+		if spec.Backend != "pi" && spec.Backend != "omp" {
+			continue
+		}
+		efforts, def := ModelEfforts(spec.Backend, spec.Model)
+		if len(efforts) == 0 || def == "" {
+			t.Fatalf("%s.%s (%s) declares no reasoning efforts", spec.Surface, spec.Alias, spec.Model)
 		}
 	}
 }
@@ -424,4 +477,10 @@ func TestEveryBackendDeclaresTranscriptPersistence(t *testing.T) {
 			t.Fatalf("%s keeps a store transcript but names no session id", tc.request.Backend)
 		}
 	}
+}
+
+func catalogHas(entries []CatalogEntry, surface, alias, model string) bool {
+	return slices.ContainsFunc(entries, func(entry CatalogEntry) bool {
+		return entry.Surface == surface && entry.Alias == alias && entry.Model == model
+	})
 }

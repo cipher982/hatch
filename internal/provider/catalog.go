@@ -12,6 +12,11 @@ type CatalogEntry struct {
 	Surface string `json:"surface"`
 	Alias   string `json:"alias"`
 	Model   string `json:"model"`
+	// Efforts lists the --reasoning-effort values the model accepts and
+	// DefaultEffort the one Hatch uses when none is given. Both are empty for
+	// a model without an effort setting (Cursor, Antigravity).
+	Efforts       []string `json:"efforts,omitempty"`
+	DefaultEffort string   `json:"default_effort,omitempty"`
 }
 
 // RoutingPolicy configures upstream provider preferences and fallbacks for models
@@ -50,13 +55,14 @@ var ModelRegistry = []ModelSpec{
 	// Codex: the personal OpenAI account (ChatGPT/Codex subscription or an OpenAI
 	// API key). Explicit-only (`hatch codex <alias>`): bare OpenAI aliases
 	// resolve to the Bedrock surface below, which is the Zeta route.
-	{Surface: "codex", Alias: "astra", Model: "openai/gpt-6.2-astra", Backend: "pi", NoShorthand: true},
+	// "max" was a GPT-5.5 compatibility alias; retired so `max` reads as an
+	// error, not as a model, now that it is also an effort level.
+	{Surface: "codex", Alias: "astra", Model: "openai/gpt-6.2-astra", Backend: "pi", NoShorthand: true, Deprecated: []string{"max"}},
 	{Surface: "codex", Alias: "sol", Model: "openai/gpt-6.2-sol", Backend: "pi", NoShorthand: true},
 	{Surface: "codex", Alias: "terra", Model: "openai/gpt-6.1-terra", Backend: "pi", NoShorthand: true},
 	{Surface: "codex", Alias: "luna", Model: "openai/gpt-6-luna", Backend: "pi", NoShorthand: true, PriorityEfforts: []string{"xhigh"}},
 	{Surface: "codex", Alias: "nano", Model: "openai/gpt-5.4-nano", Backend: "pi"},
 	{Surface: "codex", Alias: "mini", Model: "openai/gpt-5.4-mini", Backend: "pi"},
-	{Surface: "codex", Alias: "max", Model: "openai/gpt-5.5", Backend: "pi"},
 
 	// Claude
 	{Surface: "claude", Alias: "haiku", Model: "claude-haiku-5-5", Backend: "claude"},
@@ -315,7 +321,9 @@ func SurfaceCatalog() []CatalogEntry {
 		}
 		sort.Strings(aliases)
 		for _, alias := range aliases {
-			entries = append(entries, CatalogEntry{Surface: catalog.surface, Alias: alias, Model: catalog.models[alias]})
+			model := catalog.models[alias]
+			efforts, def := ModelEfforts(AliasBackend(catalog.surface, alias), model)
+			entries = append(entries, CatalogEntry{Surface: catalog.surface, Alias: alias, Model: model, Efforts: efforts, DefaultEffort: def})
 		}
 	}
 	return entries

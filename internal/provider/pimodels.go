@@ -28,38 +28,36 @@ const openAIPriorityServiceTier = "priority"
 // per-run models.json so a stale Pi catalog never blocks a current alias.
 var piCatalogGaps = map[string]func() map[string]any{
 	"amazon-bedrock/global.anthropic.claude-fable-5-2": func() map[string]any {
-		// Pi 1.5.2's own definition: Fable thinks always (no "off").
 		return map[string]any{
 			"id": "global.anthropic.claude-fable-5-2", "name": "Claude Fable 5.2 (Global)",
 			"api": "bedrock-converse-stream", "reasoning": true, "input": []string{"text", "image"},
 			"contextWindow": 1000000, "maxTokens": 128000,
-			"compat":           map[string]any{"supportsStrictMode": true},
-			"thinkingLevelMap": map[string]any{"off": nil, "xhigh": "xhigh", "max": "max"},
+			"compat": map[string]any{"supportsStrictMode": true},
 		}
 	},
 	"amazon-bedrock/global.openai.gpt-6.2-astra": func() map[string]any {
-		return piOpenAIModel("global.openai.gpt-6.2-astra", "GPT-6.2 Astra (Global)", "bedrock-converse-stream", false)
+		return piOpenAIModel("global.openai.gpt-6.2-astra", "GPT-6.2 Astra (Global)", "bedrock-converse-stream")
 	},
 	"amazon-bedrock/global.openai.gpt-6.2-sol": func() map[string]any {
-		return piOpenAIModel("global.openai.gpt-6.2-sol", "GPT-6.2 Sol (Global)", "bedrock-converse-stream", false)
+		return piOpenAIModel("global.openai.gpt-6.2-sol", "GPT-6.2 Sol (Global)", "bedrock-converse-stream")
 	},
 	"amazon-bedrock/global.openai.gpt-6.1-sol": func() map[string]any {
-		return piOpenAIModel("global.openai.gpt-6.1-sol", "GPT-6.1 Sol (Global)", "bedrock-converse-stream", false)
+		return piOpenAIModel("global.openai.gpt-6.1-sol", "GPT-6.1 Sol (Global)", "bedrock-converse-stream")
 	},
 	"amazon-bedrock/global.openai.gpt-6.1-terra": func() map[string]any {
-		return piOpenAIModel("global.openai.gpt-6.1-terra", "GPT-6.1 Terra (Global)", "bedrock-converse-stream", true)
+		return piOpenAIModel("global.openai.gpt-6.1-terra", "GPT-6.1 Terra (Global)", "bedrock-converse-stream")
 	},
 	"openai/gpt-6.1-sol": func() map[string]any {
-		return piOpenAIModel("gpt-6.1-sol", "GPT-6.1 Sol", "openai-responses", false)
+		return piOpenAIModel("gpt-6.1-sol", "GPT-6.1 Sol", "openai-responses")
 	},
 	"openai/gpt-6.2-astra": func() map[string]any {
-		return piOpenAIModel("gpt-6.2-astra", "GPT-6.2 Astra", "openai-responses", false)
+		return piOpenAIModel("gpt-6.2-astra", "GPT-6.2 Astra", "openai-responses")
 	},
 	"openai/gpt-6.2-sol": func() map[string]any {
-		return piOpenAIModel("gpt-6.2-sol", "GPT-6.2 Sol", "openai-responses", false)
+		return piOpenAIModel("gpt-6.2-sol", "GPT-6.2 Sol", "openai-responses")
 	},
 	"openai/gpt-6.1-terra": func() map[string]any {
-		return piOpenAIModel("gpt-6.1-terra", "GPT-6.1 Terra", "openai-responses", true)
+		return piOpenAIModel("gpt-6.1-terra", "GPT-6.1 Terra", "openai-responses")
 	},
 	"opencode-go/deepseek-v4.1-flash": func() map[string]any {
 		return map[string]any{
@@ -67,7 +65,6 @@ var piCatalogGaps = map[string]func() map[string]any{
 			"api": "openai-completions", "baseUrl": "https://opencode.ai/zen/go/v1",
 			"reasoning": true, "input": []string{"text", "image"},
 			"contextWindow": 1000000, "maxTokens": 384000,
-			"thinkingLevelMap": map[string]any{"off": nil, "minimal": nil, "low": "low", "medium": nil, "high": "high", "xhigh": nil, "max": "max"},
 			"compat": map[string]any{
 				"supportsStore": false, "supportsDeveloperRole": false, "maxTokensField": "max_tokens",
 				"requiresReasoningContentOnAssistantMessages": true, "thinkingFormat": "deepseek",
@@ -79,7 +76,6 @@ var piCatalogGaps = map[string]func() map[string]any{
 			"id": "deepseek/deepseek-v4.1-flash-1017", "name": "DeepSeek V4.1 Flash (1017)",
 			"api": "openai-completions", "reasoning": true, "input": []string{"text"},
 			"contextWindow": 1048576, "maxTokens": 131072,
-			"thinkingLevelMap": map[string]any{"off": "none", "minimal": nil, "low": "low", "medium": nil, "high": "high", "xhigh": nil, "max": "max"},
 			"compat": map[string]any{
 				"supportsDeveloperRole": false, "thinkingFormat": "openrouter", "supportsStrictMode": true,
 				"sendSessionAffinityHeaders": true, "requiresReasoningContentOnAssistantMessages": true,
@@ -88,16 +84,12 @@ var piCatalogGaps = map[string]func() map[string]any{
 	},
 }
 
-// piOpenAIModel declares a GPT-6.x model. Terra and Luna accept "none"
-// reasoning; Astra and Sol (6, 6.1 and 6.2) reject it.
-func piOpenAIModel(id, name, api string, acceptsNone bool) map[string]any {
-	levels := map[string]any{"off": nil, "minimal": nil, "low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "max"}
-	if acceptsNone {
-		levels["off"] = "none"
-	}
+// piOpenAIModel declares a GPT-6.x model. Its reasoning levels come from
+// piModelEfforts, like every declared model's.
+func piOpenAIModel(id, name, api string) map[string]any {
 	model := map[string]any{
 		"id": id, "name": name, "api": api, "reasoning": true, "input": []string{"text", "image"},
-		"contextWindow": 1050000, "maxTokens": 128000, "thinkingLevelMap": levels,
+		"contextWindow": 1050000, "maxTokens": 128000,
 	}
 	if api == "openai-responses" {
 		model["compat"] = map[string]any{"supportsStrictMode": true}
@@ -106,10 +98,11 @@ func piOpenAIModel(id, name, api string, acceptsNone bool) map[string]any {
 }
 
 // PiModelsJSON returns the per-run models.json for one model: catalog gaps,
-// aggregator routing pins (an OpenRouter provider order that keeps prefix
-// caching warm) and priority processing for the model and effort pairs that
-// request it. Nil when Pi's own catalog already covers the model. It never
-// contains credentials.
+// the model's full reasoning level map (piModelEfforts), aggregator routing
+// pins (an OpenRouter provider order that keeps prefix caching warm) and
+// priority processing for the model and effort pairs that request it. Nil
+// when Hatch has nothing to add to Pi's own catalog entry. It never contains
+// credentials.
 func PiModelsJSON(model, effort string) []byte {
 	providerName, id, ok := strings.Cut(model, "/")
 	if !ok {
@@ -122,9 +115,13 @@ func PiModelsJSON(model, effort string) []byte {
 			routing["order"] = policy.ProviderOrder
 		}
 	}
+	levels := piThinkingLevelMap(model)
 	entry := map[string]any{}
 	if build, gap := piCatalogGaps[model]; gap {
 		definition := build()
+		if levels != nil {
+			definition["thinkingLevelMap"] = levels
+		}
 		if routing != nil {
 			compat, _ := definition["compat"].(map[string]any)
 			if compat == nil {
@@ -136,6 +133,9 @@ func PiModelsJSON(model, effort string) []byte {
 		entry["models"] = []any{definition}
 	} else {
 		override := map[string]any{}
+		if levels != nil {
+			override["thinkingLevelMap"] = levels
+		}
 		if routing != nil {
 			override["compat"] = map[string]any{"openRouterRouting": routing}
 		}

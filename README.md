@@ -202,7 +202,7 @@ Each surface bills a different account:
 | --- | --- | --- |
 | `claude` | Personal Claude Max subscription (Claude Code login) | haiku, sonnet, opus, fable, fable-5.2 |
 | `bedrock` | Zeta AWS Bedrock, SSO profile `zh-ml-mlengineer` | Claude Opus/Sonnet 5.5, Claude Fable 5.2 (`fable`, explicit only) and OpenAI GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna |
-| `codex` | Personal OpenAI account (ChatGPT/Codex subscription, or an OpenAI API key) | astra, sol, terra, luna (plus `nano`, `mini`, `max`) |
+| `codex` | Personal OpenAI account (ChatGPT/Codex subscription, or an OpenAI API key) | astra, sol, terra, luna (plus `nano`, `mini`) |
 | `cursor` | Zeta-account Cursor subscription | grok, kimi-k3, gemini-4-carbon |
 | `gemini` | Personal Google AI Ultra subscription (Antigravity CLI) | neon, carbon, hydrogen |
 | `opencode-go` | OpenCode Go flat-rate plan | deepseek |
@@ -246,15 +246,25 @@ needs a narrow scope and deadline; the parent must continue with partial
 results instead of waiting forever, and recursion needs explicit authorization.
 
 Reasoning effort is a Hatch run policy, not inherited provider session state.
-Known Codex/OpenAI surfaces default to `medium`; pass
-`--reasoning-effort high` or another supported level to choose explicitly.
-Hatch records the effort, whether it came from the default or the user, and
-whether the provider supports it in both the run manifest and JSON result.
-Claude and Bedrock (Opus/Sonnet 5.5) default to `low` and accept
-`low|medium|high|xhigh|max`. OpenRouter, Cursor and Antigravity report reasoning
-as unsupported instead of accepting a misleading override; Gemini's tier is part
-of the Antigravity model id.
-Unknown OpenAI models require an explicit effort before Hatch launches them.
+Every model with an effort setting defaults to `medium`, or to `high` when it
+has no `medium` (DeepSeek V4.1 Flash and GLM 5.3 Flash offer only
+`low|high|max`). Each model accepts only the efforts it has and Hatch refuses
+the rest before launch: `hatch deepseek --reasoning-effort medium` is a config
+error that names `low, high, max`. `hatch catalog --json` lists every model's
+`efforts` and `default_effort`. Hatch records the effort, whether it came from
+the default or the user, and whether the provider supports it in both the run
+manifest and JSON result.
+
+For Pi and Oh My Pi models Hatch writes the full reasoning level map
+(`internal/provider/efforts.go`) into the per-run `models.json` and always
+passes `--thinking`. Both are needed: Pi rounds a level a model lacks up to the
+next one it has, so DeepSeek asked for `medium` would run at `high`, and a run
+without `--thinking` takes the user's Pi `defaultThinkingLevel`.
+`TestPiSendsTheDeclaredEffort` runs the installed Pi against a fake provider
+and checks the effort that goes out for every level. Cursor and Antigravity
+have no effort setting and refuse `--reasoning-effort`; Gemini's tier is part
+of the Antigravity model id. Unknown OpenAI models require an explicit effort
+before Hatch launches them.
 
 `luna` at `xhigh` is the one model/effort pair that opts into OpenAI Fast mode
 (`service_tier=priority`), which is billed above standard rates. Every other

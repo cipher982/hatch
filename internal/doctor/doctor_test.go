@@ -75,8 +75,8 @@ func TestCheckPiModelsReportsMissingPi(t *testing.T) {
 
 func TestCodexDoctorCoversEverySurfaceAlias(t *testing.T) {
 	models := modelValues(provider.CodexSurfaceModels)
-	if len(models) != 7 {
-		t.Fatalf("doctor covers %d Codex models, want 7: %v", len(models), models)
+	if len(models) != 6 {
+		t.Fatalf("doctor covers %d Codex models, want 6: %v", len(models), models)
 	}
 }
 

@@ -314,18 +314,18 @@ func TestMainCatalogJSON(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &catalog); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(catalog, provider.CatalogEntry{Surface: "claude", Alias: "opus", Model: "claude-opus-5-5"}) ||
-		!slices.Contains(catalog, provider.CatalogEntry{Surface: "claude", Alias: "fable", Model: "claude-fable-5-2"}) ||
-		!slices.Contains(catalog, provider.CatalogEntry{Surface: "claude", Alias: "fable-5.2", Model: "claude-fable-5-2"}) ||
-		!slices.Contains(catalog, provider.CatalogEntry{Surface: "cursor", Alias: "gemini-4-carbon", Model: "gemini-4-carbon-medium"}) ||
-		!slices.Contains(catalog, provider.CatalogEntry{Surface: "gemini", Alias: "neon", Model: "gemini-4-neon-medium"}) ||
-		!slices.Contains(catalog, provider.CatalogEntry{Surface: "gemini", Alias: "carbon", Model: "gemini-4-carbon-medium"}) ||
-		!slices.Contains(catalog, provider.CatalogEntry{Surface: "gemini", Alias: "hydrogen", Model: "gemini-4-hydrogen-medium"}) ||
-		!slices.Contains(catalog, provider.CatalogEntry{Surface: "codex", Alias: "sol", Model: "openai/gpt-6.2-sol"}) ||
-		!slices.Contains(catalog, provider.CatalogEntry{Surface: "bedrock", Alias: "fable", Model: "amazon-bedrock/global.anthropic.claude-fable-5-2"}) ||
-		!slices.Contains(catalog, provider.CatalogEntry{Surface: "codex", Alias: "luna", Model: "openai/gpt-6-luna"}) ||
-		!slices.Contains(catalog, provider.CatalogEntry{Surface: "openrouter", Alias: "deepseek", Model: "openrouter/deepseek/deepseek-v4.1-flash-1017"}) ||
-		!slices.Contains(catalog, provider.CatalogEntry{Surface: "openrouter", Alias: "glm-5.3-flash", Model: "openrouter/z-ai/glm-5.3-flash"}) {
+	if !catalogHas(catalog, "claude", "opus", "claude-opus-5-5") ||
+		!catalogHas(catalog, "claude", "fable", "claude-fable-5-2") ||
+		!catalogHas(catalog, "claude", "fable-5.2", "claude-fable-5-2") ||
+		!catalogHas(catalog, "cursor", "gemini-4-carbon", "gemini-4-carbon-medium") ||
+		!catalogHas(catalog, "gemini", "neon", "gemini-4-neon-medium") ||
+		!catalogHas(catalog, "gemini", "carbon", "gemini-4-carbon-medium") ||
+		!catalogHas(catalog, "gemini", "hydrogen", "gemini-4-hydrogen-medium") ||
+		!catalogHas(catalog, "codex", "sol", "openai/gpt-6.2-sol") ||
+		!catalogHas(catalog, "bedrock", "fable", "amazon-bedrock/global.anthropic.claude-fable-5-2") ||
+		!catalogHas(catalog, "codex", "luna", "openai/gpt-6-luna") ||
+		!catalogHas(catalog, "openrouter", "deepseek", "openrouter/deepseek/deepseek-v4.1-flash-1017") ||
+		!catalogHas(catalog, "openrouter", "glm-5.3-flash", "openrouter/z-ai/glm-5.3-flash") {
 		t.Fatalf("catalog = %#v", catalog)
 	}
 	geminiModels := 0
@@ -353,10 +353,29 @@ func TestMainAdvancedHelpSeparatesRawFlags(t *testing.T) {
 	}
 }
 
-func TestMainRejectsMaxEffortForMaxTierAlias(t *testing.T) {
+// Pi rounds a level a model lacks up to the next one it has, so Hatch must
+// refuse it before launch instead of letting "medium" quietly run as "high".
+func TestMainRefusesEffortTheModelLacks(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	exit := Main([]string{"codex", "max", "--reasoning-effort", "max", "--json", "prompt"}, bytes.NewReader(nil), &stdout, &stderr, true)
-	if exit != 4 || !bytes.Contains(stdout.Bytes(), []byte("not supported")) {
+	exit := Main([]string{"deepseek", "--reasoning-effort", "medium", "--json", "prompt"}, bytes.NewReader(nil), &stdout, &stderr, true)
+	if exit != 4 || !bytes.Contains(stdout.Bytes(), []byte("not offered")) || !bytes.Contains(stdout.Bytes(), []byte("low, high, max")) {
 		t.Fatalf("exit=%d stdout=%s stderr=%s", exit, stdout.String(), stderr.String())
 	}
+}
+
+// "max" is an effort level, not a model: the old GPT-5.5 codex alias is gone.
+func TestMainRefusesRetiredCodexMaxAlias(t *testing.T) {
+	for _, args := range [][]string{{"codex", "max"}, {"max"}} {
+		var stdout, stderr bytes.Buffer
+		exit := Main(append(args, "--json", "prompt"), bytes.NewReader(nil), &stdout, &stderr, true)
+		if exit != 4 || !bytes.Contains(stdout.Bytes(), []byte("astra")) {
+			t.Fatalf("%v: exit=%d stdout=%s stderr=%s", args, exit, stdout.String(), stderr.String())
+		}
+	}
+}
+
+func catalogHas(entries []provider.CatalogEntry, surface, alias, model string) bool {
+	return slices.ContainsFunc(entries, func(entry provider.CatalogEntry) bool {
+		return entry.Surface == surface && entry.Alias == alias && entry.Model == model
+	})
 }

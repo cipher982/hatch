@@ -13,15 +13,6 @@ const (
 	BedrockAWSRegion  = "us-east-1"
 )
 
-func isBedrockSurfaceModel(model string) bool {
-	for _, configured := range BedrockSurfaceModels {
-		if configured == model {
-			return true
-		}
-	}
-	return false
-}
-
 // isBedrockOpenAIModel reports whether a Bedrock model id carries an OpenAI
 // model (amazon-bedrock/global.openai.gpt-6.1-terra). Those keep OpenAI
 // reasoning semantics instead of the Claude cost profile.
@@ -29,9 +20,11 @@ func isBedrockOpenAIModel(model string) bool {
 	return strings.HasPrefix(model, "amazon-bedrock/") && strings.Contains(model, "openai.")
 }
 
-// Keep existing Claude calls at their established cost profile unless callers
-// explicitly request a higher effort.
-const defaultClaudeReasoningEffort = "low"
+// Claude Code offers low through max; Hatch defaults to medium, like every
+// other model that offers it.
+const defaultClaudeReasoningEffort = "medium"
+
+var claudeEffortList = []string{"low", "medium", "high", "xhigh", "max"}
 
 var reasoningEfforts = map[string]bool{
 	"none":   true,
@@ -104,11 +97,11 @@ func resolvePiReasoning(backend, model, requested string) (ReasoningPolicy, erro
 	if model == "" {
 		return ReasoningPolicy{}, fmt.Errorf("%s backend requires an explicit model", backend)
 	}
+	if efforts, declared := piModelEfforts[model]; declared {
+		return resolveDeclaredReasoning(model, requested, efforts)
+	}
 	if isBedrockOpenAIModel(model) {
 		return resolvePiOpenAIReasoning(model, requested)
-	}
-	if isBedrockSurfaceModel(model) {
-		return resolveClaudeReasoning(requested)
 	}
 	if strings.HasPrefix(model, "openai/") {
 		return resolvePiOpenAIReasoning(model, requested)

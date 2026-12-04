@@ -450,7 +450,10 @@ Common options:
   --caller-request ID  Group runs from one request (or HATCH_CALLER_REQUEST_ID)
   --max-output-bytes N  Inline answer preview, 256..32768 bytes (default: 8192)
   -t, --timeout SEC    Hard timeout (default: 1800)
-  --reasoning-effort LEVEL  none|low|medium|high|xhigh|max
+  --reasoning-effort LEVEL  none|low|medium|high|xhigh|max; each model offers
+                       some of these and refuses the rest. Default: medium,
+                       or high if the model has no medium. Per model:
+                       hatch catalog --json (efforts, default_effort)
   -r, --resume RUN_ID  Continue an earlier Hatch run (see above)
   --json               Emit exactly one JSON document on stdout
   --advanced-help      Show raw/backend-specific flags
