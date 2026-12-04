@@ -42,14 +42,13 @@ func TestResumeContinuesAnEarlierRunOnAnyProvider(t *testing.T) {
 	record := filepath.Join(root, "invocation.json")
 	t.Setenv("PATH", root+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("HATCH_RUN_ARTIFACT_ROOT", filepath.Join(root, "runs"))
-	t.Setenv("HATCH_TEST_SCENARIO", "success_text")
+	t.Setenv("HATCH_TEST_SCENARIO", "success_codex")
 	t.Setenv("HATCH_TEST_RECORD", record)
-	// The follow-up resolves its key like any run; keep it off the real helper.
-	t.Setenv("OPENAI_API_KEY", "fake-test-key")
+	// Keep every run off the real credential helper.
 	t.Setenv("HATCH_CREDENTIAL_HELPER", "")
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 
-	first, code, _ := runHatch(t, "", "-b", "codex", "--api-key", "fake-test-key", "--json", "-C", root, "Investigate the parking lot spin")
+	first, code, _ := runHatch(t, "", "codex", "sol", "--json", "-C", root, "Investigate the parking lot spin")
 	if code != 0 || first.Run.RunID == "" {
 		t.Fatalf("first run failed: code=%d %#v", code, first)
 	}
@@ -73,7 +72,7 @@ func TestResumeContinuesAnEarlierRunOnAnyProvider(t *testing.T) {
 	if err := json.Unmarshal(data, &seen); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Investigate the parking lot spin", "fake provider output", "New task:\nNow fix it"} {
+	for _, want := range []string{"Investigate the parking lot spin", "fake codex output", "New task:\nNow fix it"} {
 		if !strings.Contains(seen.Stdin, want) {
 			t.Fatalf("provider prompt missing %q:\n%s", want, seen.Stdin)
 		}
@@ -101,7 +100,7 @@ func TestResumeRefusesToCrossAccountsAndUnknownRuns(t *testing.T) {
 	t.Setenv("HATCH_RUN_ARTIFACT_ROOT", filepath.Join(root, "runs"))
 	t.Setenv("HATCH_TEST_SCENARIO", "success_text")
 
-	first, code, _ := runHatch(t, "", "-b", "codex", "--api-key", "fake-test-key", "--json", "personal question")
+	first, code, _ := runHatch(t, "", "-b", "codex", "--output-format", "text", "--json", "personal question")
 	if code != 0 {
 		t.Fatalf("first run failed: %#v", first)
 	}

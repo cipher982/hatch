@@ -48,14 +48,6 @@ func TestModelRegistryInvariants(t *testing.T) {
 				t.Fatalf("ShorthandSurface(deprecated %q) = %q, want %q", dep, shorthand, spec.Surface)
 			}
 		}
-		for _, effort := range spec.PriorityEfforts {
-			if !IsValidReasoningEffort(effort) {
-				t.Fatalf("%s declares unknown priority effort %q", spec.Model, effort)
-			}
-			if !RequestsPriorityTier(spec.Model, effort) {
-				t.Fatalf("RequestsPriorityTier(%q, %q) = false, want true", spec.Model, effort)
-			}
-		}
 	}
 }
 
@@ -177,22 +169,44 @@ func TestBuildAdvancedBackendInvocations(t *testing.T) {
 		}
 	})
 
-	t.Run("raw codex", func(t *testing.T) {
-		got, err := Build(Request{
-			Backend: "codex", Model: "gpt-6.1-sol", Prompt: "p", APIKey: "secret",
-			ReasoningEffort: "high", SkipGitRepoCheck: true,
-		})
+	t.Run("codex runs on the ChatGPT login with JSON events", func(t *testing.T) {
+		got, err := Build(Request{Backend: "codex", Model: "gpt-6.2-sol", Prompt: "p"})
 		if err != nil {
 			t.Fatal(err)
 		}
 		want := []string{
-			"codex", "exec", "--dangerously-bypass-approvals-and-sandbox", "--ephemeral", "-m", "gpt-6.1-sol",
+			"codex", "exec", "--dangerously-bypass-approvals-and-sandbox", "--ephemeral", "--json", "-m", "gpt-6.2-sol",
+			"-c", "model_reasoning_effort=medium", "--skip-git-repo-check",
+		}
+		if !reflect.DeepEqual(got.Argv, want) || got.Adapter != "codex" || got.StreamFormat != "jsonl" || len(got.SetEnv) != 0 {
+			t.Fatalf("codex invocation = %#v", got)
+		}
+		// No OpenAI key may reach codex, or it would bill the API instead of
+		// the ChatGPT subscription.
+		for _, name := range []string{"OPENAI_API_KEY", "CODEX_API_KEY", "OPENAI_BASE_URL", "CODEX_HOME"} {
+			if !slices.Contains(got.UnsetEnv, name) {
+				t.Fatalf("codex keeps %s: %#v", name, got.UnsetEnv)
+			}
+		}
+	})
+
+	t.Run("codex with explicit text output keeps the plain final message", func(t *testing.T) {
+		got, err := Build(Request{Backend: "codex", Model: "gpt-test", Prompt: "p", ReasoningEffort: "high", PlainTextOutput: true, SkipGitRepoCheck: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{
+			"codex", "exec", "--dangerously-bypass-approvals-and-sandbox", "--ephemeral", "-m", "gpt-test",
 			"-c", "model_reasoning_effort=high", "--skip-git-repo-check",
 		}
-		// The key rides in CODEX_API_KEY so codex bills it instead of the
-		// ChatGPT login in the user's own CODEX_HOME.
-		if !reflect.DeepEqual(got.Argv, want) || got.SetEnv["CODEX_API_KEY"] != "secret" || got.SetEnv["CODEX_HOME"] != "" {
+		if !reflect.DeepEqual(got.Argv, want) || got.Adapter != "raw" || got.StreamFormat != "text" {
 			t.Fatalf("codex invocation = %#v", got)
+		}
+	})
+
+	t.Run("codex refuses an API key", func(t *testing.T) {
+		if _, err := Build(Request{Backend: "codex", Model: "gpt-6.2-sol", Prompt: "p", APIKey: "secret"}); err == nil || !strings.Contains(err.Error(), "ChatGPT login") {
+			t.Fatalf("err = %v", err)
 		}
 	})
 
@@ -214,32 +228,6 @@ func TestBuildAdvancedBackendInvocations(t *testing.T) {
 			}
 		})
 	}
-
-	t.Run("omp requests priority tier for luna xhigh", func(t *testing.T) {
-		got, err := Build(Request{Backend: "omp", Model: "openai/gpt-6-luna", Prompt: "p", APIKey: "secret", ReasoningEffort: "xhigh"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		wantTail := []string{"--thinking", "xhigh", "--service-tier", "priority", PreparePrompt("p")}
-		if !reflect.DeepEqual(got.Argv[len(got.Argv)-len(wantTail):], wantTail) {
-			t.Fatalf("omp luna xhigh argv = %#v", got.Argv)
-		}
-	})
-
-	t.Run("omp below xhigh and other omp models stay on the standard tier", func(t *testing.T) {
-		for _, request := range []Request{
-			{Backend: "omp", Model: "openai/gpt-6-luna", Prompt: "p", APIKey: "secret", ReasoningEffort: "high"},
-			{Backend: "omp", Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "secret", ReasoningEffort: "xhigh"},
-		} {
-			got, err := Build(request)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if strings.Contains(strings.Join(got.Argv, " "), "--service-tier") {
-				t.Fatalf("%s %s %s argv requests a service tier: %#v", request.Backend, request.Model, request.ReasoningEffort, got.Argv)
-			}
-		}
-	})
 
 	t.Run("bedrock surface runs Claude 5.5 on the Zeta AWS profile", func(t *testing.T) {
 		for _, backend := range []string{"pi", "omp"} {
@@ -306,8 +294,6 @@ func TestPiDeclaresGPT61ModelsMissingFromItsCatalog(t *testing.T) {
 	for model, wantNone := range map[string]bool{
 		"amazon-bedrock/global.openai.gpt-6.1-sol":   false,
 		"amazon-bedrock/global.openai.gpt-6.1-terra": true,
-		"openai/gpt-6.1-sol":                         false,
-		"openai/gpt-6.1-terra":                       true,
 	} {
 		providerName, id, _ := strings.Cut(model, "/")
 		providers := piConfig(t, model, "")
@@ -336,8 +322,11 @@ func TestPiDeclaresGPT61ModelsMissingFromItsCatalog(t *testing.T) {
 // so Hatch writes every key: a missing one would fall back to Pi's catalog.
 // Each accepted effort maps to the value sent, everything else to null.
 func TestPiModelsJSONWritesTheFullLevelMap(t *testing.T) {
-	for model := range piModelEfforts {
-		providerName, id, _ := strings.Cut(model, "/")
+	for model := range modelEfforts {
+		providerName, id, isPi := strings.Cut(model, "/")
+		if !isPi {
+			continue // a Codex CLI model; Pi never runs it
+		}
 		providers := piConfig(t, model, "")
 		entry := providers[providerName].(map[string]any)
 		var levels map[string]any
@@ -377,30 +366,6 @@ func TestEverySurfacedPiModelDeclaresEfforts(t *testing.T) {
 		if len(efforts) == 0 || def == "" {
 			t.Fatalf("%s.%s (%s) declares no reasoning efforts", spec.Surface, spec.Alias, spec.Model)
 		}
-	}
-}
-
-func TestPiPriorityTierOnlyForLunaXhigh(t *testing.T) {
-	tier := func(model, effort string) any {
-		providers := piConfig(t, model, effort)
-		if providers == nil {
-			return nil
-		}
-		overrides, _ := providers["openai"].(map[string]any)["modelOverrides"].(map[string]any)
-		luna, _ := overrides["gpt-6-luna"].(map[string]any)
-		params, _ := luna["samplingParams"].(map[string]any)
-		return params["service_tier"]
-	}
-	if got := tier("openai/gpt-6-luna", "xhigh"); got != "priority" {
-		t.Fatalf("luna xhigh service_tier = %v, want priority", got)
-	}
-	for _, effort := range []string{"", "medium", "high", "max"} {
-		if got := tier("openai/gpt-6-luna", effort); got != nil {
-			t.Fatalf("luna %q must stay on the standard tier, got %v", effort, got)
-		}
-	}
-	if got := tier("openai/gpt-6.1-sol", "xhigh"); got != nil {
-		t.Fatalf("sol xhigh must stay on the standard tier, got %v", got)
 	}
 }
 
@@ -457,7 +422,7 @@ func TestEveryBackendDeclaresTranscriptPersistence(t *testing.T) {
 	}{
 		{Request{Backend: "claude", Model: "claude-opus-5-5", Prompt: "p"}, TranscriptProviderStore,
 			map[string]any{"type": "system", "subtype": "init", "session_id": "claude-id"}},
-		{Request{Backend: "codex", Model: "gpt-6.1-sol", Prompt: "p", APIKey: "k"}, TranscriptSuppressed, nil},
+		{Request{Backend: "codex", Model: "gpt-6.2-sol", Prompt: "p"}, TranscriptSuppressed, nil},
 		{Request{Backend: "pi", Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "k"}, TranscriptSuppressed, nil},
 		{Request{Backend: "omp", Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "k"}, TranscriptSuppressed, nil},
 		{Request{Backend: "cursor", Model: "grok-4.7-high", Prompt: "p"}, TranscriptProviderStore,

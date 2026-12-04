@@ -29,7 +29,7 @@ func TestMainRawCodexVerticalSlice(t *testing.T) {
 	t.Setenv("HATCH_TEST_RECORD", filepath.Join(root, "invocation.json"))
 
 	var stdout, stderr bytes.Buffer
-	exitCode := Main([]string{"-b", "codex", "--api-key", "fake-test-key", "--json", "-"}, bytes.NewBufferString("oracle prompt"), &stdout, &stderr, true)
+	exitCode := Main([]string{"-b", "codex", "--output-format", "text", "--json", "-"}, bytes.NewBufferString("oracle prompt"), &stdout, &stderr, true)
 	if exitCode != 0 {
 		t.Fatalf("exit=%d stderr=%s stdout=%s", exitCode, stderr.String(), stdout.String())
 	}
@@ -50,7 +50,7 @@ func TestMainRawCodexVerticalSlice(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !result.OK || result.Output != "fake provider output\n" || result.Run.Lifecycle != "terminal" || result.Run.Outcome != "succeeded" ||
-		result.Run.Surface != "codex.raw" || result.Run.Backend != "codex" || result.Run.Provider != "unknown" {
+		result.Run.Surface != "codex.raw" || result.Run.Backend != "codex" || result.Run.Provider != "openai" {
 		t.Fatalf("unexpected result: %#v", result)
 	}
 	if result.ArtifactPath == "" || result.Run.RunID == "" {
@@ -78,13 +78,13 @@ func TestMainRunsSurfacedModelsOnPi(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", root+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("OPENAI_API_KEY", "test-key")
+	t.Setenv("OPENCODE_API_KEY", "test-key")
 	t.Setenv("HATCH_TEST_SCENARIO", "success_pi")
 	t.Setenv("HATCH_TEST_SESSION", "pi-session-cli")
 	t.Setenv("HATCH_RUN_ARTIFACT_ROOT", filepath.Join(root, "runs"))
 
 	var stdout, stderr bytes.Buffer
-	exitCode := Main([]string{"codex", "astra", "--json", "prompt"}, bytes.NewReader(nil), &stdout, &stderr, true)
+	exitCode := Main([]string{"deepseek", "--json", "prompt"}, bytes.NewReader(nil), &stdout, &stderr, true)
 	if exitCode != 0 {
 		t.Fatalf("exit=%d stderr=%s stdout=%s", exitCode, stderr.String(), stdout.String())
 	}
@@ -100,7 +100,7 @@ func TestMainRunsSurfacedModelsOnPi(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if !result.OK || result.Output != "fake success_pi output" || result.Run.Surface != "codex.astra" || result.Run.Backend != "pi" || result.Run.Model != "openai/gpt-6.2-astra" {
+	if !result.OK || result.Output != "fake success_pi output" || result.Run.Surface != "opencode-go.deepseek" || result.Run.Backend != "pi" || result.Run.Model != "opencode-go/deepseek-v4.1-flash" {
 		t.Fatalf("unexpected Pi result: %#v", result)
 	}
 	for _, test := range []struct {
@@ -111,7 +111,6 @@ func TestMainRunsSurfacedModelsOnPi(t *testing.T) {
 		{[]string{"terra", "--json", "prompt"}, "bedrock.terra", "amazon-bedrock/global.openai.gpt-6.1-terra", "pi"},
 		{[]string{"luna", "--json", "prompt"}, "bedrock.luna", "amazon-bedrock/global.openai.gpt-6-luna", "pi"},
 		{[]string{"bedrock", "fable", "--json", "prompt"}, "bedrock.fable", "amazon-bedrock/global.anthropic.claude-fable-5-2", "omp"},
-		{[]string{"codex", "sol", "--json", "prompt"}, "codex.sol", "openai/gpt-6.2-sol", "pi"},
 	} {
 		stdout.Reset()
 		stderr.Reset()
@@ -123,6 +122,63 @@ func TestMainRunsSurfacedModelsOnPi(t *testing.T) {
 		}
 		if !result.OK || result.Run.Surface != test.surface || result.Run.Backend != test.backend || result.Run.Model != test.model {
 			t.Fatalf("unexpected GPT-6 result for %v: %#v", test.args, result)
+		}
+	}
+}
+
+// hatch codex runs OpenAI's Codex CLI on the ChatGPT login. An OpenAI key in
+// the caller's environment must never reach it, or codex would bill the API.
+func TestMainRunsCodexOnTheChatGPTLogin(t *testing.T) {
+	root := t.TempDir()
+	fake := buildTestProviderForCLI(t, root)
+	if err := os.Symlink(fake, filepath.Join(root, "codex")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", root+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("OPENAI_API_KEY", "must-not-leak")
+	t.Setenv("CODEX_API_KEY", "must-not-leak")
+	t.Setenv("HATCH_TEST_SCENARIO", "success_codex")
+	t.Setenv("HATCH_TEST_RECORD", filepath.Join(root, "invocation.json"))
+	t.Setenv("HATCH_RUN_ARTIFACT_ROOT", filepath.Join(root, "runs"))
+
+	for _, alias := range []string{"astra", "sol", "terra", "luna"} {
+		var stdout, stderr bytes.Buffer
+		if exit := Main([]string{"codex", alias, "--json", "prompt"}, bytes.NewReader(nil), &stdout, &stderr, true); exit != 0 {
+			t.Fatalf("%s exit=%d stdout=%s stderr=%s", alias, exit, stdout.String(), stderr.String())
+		}
+		var result struct {
+			OK        bool    `json:"ok"`
+			Output    string  `json:"output"`
+			SessionID *string `json:"session_id"`
+			Run       struct {
+				Surface string `json:"surface"`
+				Backend string `json:"backend"`
+				Model   string `json:"model"`
+			} `json:"run"`
+		}
+		if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		if !result.OK || result.Output != "fake codex output" || result.SessionID == nil || *result.SessionID != "codex-thread-oracle" ||
+			result.Run.Surface != "codex."+alias || result.Run.Backend != "codex" || result.Run.Model != provider.CodexSurfaceModels[alias] {
+			t.Fatalf("%s result = %#v", alias, result)
+		}
+		var recorded struct {
+			Argv        []string          `json:"argv"`
+			Environment map[string]string `json:"environment"`
+		}
+		data, err := os.ReadFile(filepath.Join(root, "invocation.json"))
+		if err != nil || json.Unmarshal(data, &recorded) != nil {
+			t.Fatalf("invocation record: %v", err)
+		}
+		if _, leaked := recorded.Environment["OPENAI_API_KEY"]; leaked {
+			t.Fatalf("OPENAI_API_KEY reached codex: %#v", recorded.Environment)
+		}
+		if _, leaked := recorded.Environment["CODEX_API_KEY"]; leaked {
+			t.Fatalf("CODEX_API_KEY reached codex: %#v", recorded.Environment)
+		}
+		if !slices.Contains(recorded.Argv, "--json") || !slices.Contains(recorded.Argv, provider.CodexSurfaceModels[alias]) {
+			t.Fatalf("codex argv = %#v", recorded.Argv)
 		}
 	}
 }
@@ -173,9 +229,10 @@ func buildTestProviderForCLI(t *testing.T, root string) string {
 
 func TestIdentityUsesStableSurfaceAliases(t *testing.T) {
 	for _, test := range []struct{ model, backend, want string }{
-		{"openai/gpt-6.2-astra", "pi", "codex.astra"},
+		{"gpt-6.2-astra", "codex", "codex.astra"},
+		{"gpt-6-luna", "codex", "codex.luna"},
+		{"gpt-test", "codex", "codex.raw"},
 		{"amazon-bedrock/global.anthropic.claude-fable-5-2", "pi", "bedrock.fable"},
-		{"openai/gpt-5.4-nano", "pi", "codex.nano"},
 		{"kimi-k3", "cursor", "cursor.kimi-k3"},
 		{"gemini-4-carbon-medium", "cursor", "cursor.gemini-4-carbon"},
 		{"gemini-4-neon-medium", "antigravity", "gemini.neon"},
@@ -208,7 +265,7 @@ func TestMainFailsClosedBeforeProviderWhenArtifactRootUnavailable(t *testing.T) 
 	}
 	t.Setenv("HATCH_RUN_ARTIFACT_ROOT", root)
 	var stdout, stderr bytes.Buffer
-	exitCode := Main([]string{"-b", "codex", "--api-key", "fake-test-key", "--json", "prompt"}, bytes.NewReader(nil), &stdout, &stderr, true)
+	exitCode := Main([]string{"-b", "codex", "--output-format", "text", "--json", "prompt"}, bytes.NewReader(nil), &stdout, &stderr, true)
 	if exitCode == 0 {
 		t.Fatalf("unexpected success: %s", stdout.String())
 	}
@@ -233,7 +290,6 @@ if [ "$1" = "--version" ]; then printf '%s\n' 'pi test'; exit 0; fi
 printf '%s\n' 'provider model context' \
  'amazon-bedrock global.anthropic.claude-opus-5-5 1M' 'amazon-bedrock global.anthropic.claude-sonnet-5-5 1M' \
  'amazon-bedrock global.openai.gpt-6-astra 1M' 'amazon-bedrock global.openai.gpt-6-luna 1M' \
- 'openai gpt-6-astra 272K' 'openai gpt-6-luna 272K' 'openai gpt-5.4-nano 272K' 'openai gpt-5.4-mini 272K' 'openai gpt-5.5 272K' \
  'openrouter z-ai/glm-5.3-flash 1M'
 `
 	if err := os.WriteFile(piBinary, []byte(piScript), 0o700); err != nil {
@@ -251,6 +307,13 @@ printf 'gemini-4-carbon-medium\tGemini 4 Carbon (Medium)\n'
 printf 'gemini-4-hydrogen-medium\tGemini 4 Hydrogen (Medium)\n'
 `
 	if err := os.WriteFile(agyBinary, []byte(agyScript), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	codexScript := `#!/bin/sh
+if [ "$1" = "--version" ]; then printf '%s\n' 'codex-cli test'; exit 0; fi
+printf '%s\n' 'Logged in using ChatGPT'
+`
+	if err := os.WriteFile(filepath.Join(directory, "codex"), []byte(codexScript), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	helper := filepath.Join(directory, "credential-helper")
@@ -274,7 +337,7 @@ printf 'gemini-4-hydrogen-medium\tGemini 4 Hydrogen (Medium)\n'
 	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if !result.OK || len(result.Checks) != 9 {
+	if !result.OK || len(result.Checks) != 10 {
 		t.Fatalf("doctor = %#v", result)
 	}
 	for _, check := range result.Checks {
@@ -300,9 +363,9 @@ func TestMainCatalogJSON(t *testing.T) {
 		!catalogHas(catalog, "gemini", "neon", "gemini-4-neon-medium") ||
 		!catalogHas(catalog, "gemini", "carbon", "gemini-4-carbon-medium") ||
 		!catalogHas(catalog, "gemini", "hydrogen", "gemini-4-hydrogen-medium") ||
-		!catalogHas(catalog, "codex", "sol", "openai/gpt-6.2-sol") ||
+		!catalogHas(catalog, "codex", "sol", "gpt-6.2-sol") ||
 		!catalogHas(catalog, "bedrock", "fable", "amazon-bedrock/global.anthropic.claude-fable-5-2") ||
-		!catalogHas(catalog, "codex", "luna", "openai/gpt-6-luna") ||
+		!catalogHas(catalog, "codex", "luna", "gpt-6-luna") ||
 		!catalogHas(catalog, "openrouter", "deepseek", "openrouter/deepseek/deepseek-v4.1-flash-1017") ||
 		!catalogHas(catalog, "openrouter", "glm-5.3-flash", "openrouter/z-ai/glm-5.3-flash") {
 		t.Fatalf("catalog = %#v", catalog)

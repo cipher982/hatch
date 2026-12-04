@@ -32,11 +32,6 @@ func buildPiLikeInvocation(req Request, policy ReasoningPolicy) (Invocation, err
 	if policy.Effort != "" && policy.Support != "unsupported" {
 		argv = append(argv, "--thinking", piThinkingLevel(policy.Effort))
 	}
-	// Oh My Pi exposes OpenAI's service tier as a flag; Pi gets it through the
-	// per-run models.json (PiModelsJSON).
-	if command == "omp" && RequestsPriorityTier(req.Model, policy.Effort) {
-		argv = append(argv, "--service-tier", openAIPriorityServiceTier)
-	}
 	argv = append(argv, PreparePrompt(req.Prompt))
 
 	invocation := Invocation{
@@ -68,7 +63,7 @@ func buildPiLikeInvocation(req Request, policy ReasoningPolicy) (Invocation, err
 		invocation.SetEnv["AWS_REGION"] = BedrockAWSRegion
 	}
 	if command == "pi" {
-		invocation.PiModelsJSON = PiModelsJSON(req.Model, policy.Effort)
+		invocation.PiModelsJSON = PiModelsJSON(req.Model)
 	}
 	return redactInvocation(invocation, len(invocation.Argv)-1), nil
 }

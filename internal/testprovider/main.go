@@ -114,6 +114,21 @@ func main() {
 	case "pi_missing_terminal":
 		emitJSON(map[string]any{"type": "session", "id": "pi-incomplete-session"})
 		emitJSON(map[string]any{"type": "message_update", "delta": "useful evidence"})
+	case "success_codex":
+		// codex exec --json, as recorded from Codex CLI 0.167.1.
+		emitJSON(map[string]any{"type": "thread.started", "thread_id": "codex-thread-oracle"})
+		emitJSON(map[string]any{"type": "item.completed", "item": map[string]any{"id": "item_0", "type": "error", "message": "Codex is ignoring 1 unrecognized configuration setting."}})
+		emitJSON(map[string]any{"type": "turn.started"})
+		emitJSON(map[string]any{"type": "item.completed", "item": map[string]any{"id": "item_1", "type": "agent_message", "text": "I will check."}})
+		emitJSON(map[string]any{"type": "item.started", "item": map[string]any{"id": "item_2", "type": "command_execution", "command": "echo hi", "status": "in_progress"}})
+		emitJSON(map[string]any{"type": "item.completed", "item": map[string]any{"id": "item_2", "type": "command_execution", "command": "echo hi", "exit_code": 0, "status": "completed"}})
+		emitJSON(map[string]any{"type": "item.completed", "item": map[string]any{"id": "item_3", "type": "agent_message", "text": "fake codex output"}})
+		emitJSON(map[string]any{"type": "turn.completed", "usage": map[string]any{"input_tokens": 10, "output_tokens": 2}})
+	case "codex_error":
+		emitJSON(map[string]any{"type": "thread.started", "thread_id": "codex-error-thread"})
+		emitJSON(map[string]any{"type": "turn.started"})
+		emitJSON(map[string]any{"type": "error", "message": "The 'x' model is not supported when using Codex with a ChatGPT account."})
+		emitJSON(map[string]any{"type": "turn.failed", "error": map[string]any{"message": "The 'x' model is not supported when using Codex with a ChatGPT account."}})
 	case "cursor_error":
 		emitJSON(map[string]any{"type": "system", "subtype": "init", "session_id": "cursor-error-session"})
 		emitJSON(map[string]any{"type": "result", "subtype": "error", "is_error": true, "result": "request rejected"})
@@ -231,7 +246,9 @@ func selectedEnvironment() map[string]string {
 		"DCG_BYPASS",
 		"DCG_NO_SELF_HEAL",
 		"CLAUDE_CODE_USE_BEDROCK",
+		"CODEX_API_KEY",
 		"GEMINI_API_KEY",
+		"OPENAI_API_KEY",
 		"HATCH_AUTOMATION",
 		"HATCH_RUN_ID",
 		"HATCH_CALLER_SESSION_ID",

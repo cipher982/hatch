@@ -2,7 +2,7 @@
   "schema_version": 1,
   "name": "raw_codex_success",
   "provider_binaries": ["codex"],
-  "arguments": ["-b", "codex", "--api-key", "fake-test-key", "--model", "gpt-test", "--reasoning-effort", "high", "--skip-git-repo-check", "--json", "-"],
+  "arguments": ["-b", "codex", "--output-format", "text", "--model", "gpt-test", "--reasoning-effort", "high", "--skip-git-repo-check", "--json", "-"],
   "stdin": "oracle prompt",
   "scenario": "success_text",
   "expected": {

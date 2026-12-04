@@ -43,6 +43,7 @@ func TestContractLegacyParityCommandBuilders(t *testing.T) {
 				CWD: parsed.CWD, ReasoningEffort: parsed.ReasoningEffort, APIKey: parsed.APIKey,
 				OutputFormat:        parsed.OutputFormat,
 				RawStructuredOutput: parsed.OutputFormatExplicit && parsed.OutputFormat == "stream-json",
+				PlainTextOutput:     parsed.OutputFormatExplicit && parsed.OutputFormat == "text",
 				SkipGitRepoCheck:    parsed.SkipGitRepoCheck, IncludePartialMessages: parsed.IncludePartialMessages,
 			})
 			if err != nil {

@@ -74,6 +74,23 @@ func (p *ProgressParser) Observe(line []byte) []string {
 				return []string{"[hatch] " + label + " completed"}
 			}
 		}
+	case "codex":
+		item, _ := event["item"].(map[string]any)
+		switch typeName {
+		case "thread.started":
+			return []string{startedMessage("Codex", event, "thread_id")}
+		case "item.started":
+			id, _ := item["id"].(string)
+			if id != "" && p.seen[id] {
+				return nil
+			}
+			p.seen[id] = true
+			if summary := summarizeCodexItem(item); summary != "" {
+				return []string{summary}
+			}
+		case "turn.completed":
+			return []string{"[hatch] Codex completed"}
+		}
 	case "antigravity":
 		name, _ := event["event"].(string)
 		payload, _ := event[name].(map[string]any)
@@ -176,6 +193,35 @@ func summarizeAntigravityTool(payload map[string]any) string {
 		return fmt.Sprintf("[hatch] Antigravity %s: %s", name, compact(value))
 	}
 	return "[hatch] Antigravity " + name
+}
+
+// summarizeCodexItem describes a codex tool item as it starts; reasoning and
+// messages are not tools and get no line.
+func summarizeCodexItem(item map[string]any) string {
+	switch item["type"] {
+	case "command_execution":
+		if command, _ := item["command"].(string); command != "" {
+			return "[hatch] Codex shell: " + compact(command)
+		}
+		return "[hatch] Codex shell"
+	case "file_change":
+		paths := []string{}
+		for _, raw := range sliceValue(item["changes"]) {
+			change, _ := raw.(map[string]any)
+			if path, _ := change["path"].(string); path != "" {
+				paths = append(paths, path)
+			}
+		}
+		return "[hatch] Codex edit: " + compact(strings.Join(paths, ", "))
+	case "web_search":
+		query, _ := item["query"].(string)
+		return "[hatch] Codex web search: " + compact(query)
+	case "mcp_tool_call":
+		server, _ := item["server"].(string)
+		tool, _ := item["tool"].(string)
+		return fmt.Sprintf("[hatch] Codex %s.%s", defaultName(server, "mcp"), defaultName(tool, "tool"))
+	}
+	return ""
 }
 
 func summarizeCursorTool(call map[string]any) string {

@@ -474,7 +474,7 @@ func TestProviderStateIsolationUsesPerRunNamespaces(t *testing.T) {
 	// Codex, Cursor and Antigravity run against David's own config, like his
 	// normal launches: no per-run home and nothing under <artifact>/provider.
 	for _, req := range []provider.Request{
-		{Backend: "codex", Model: "gpt-6.1-sol", Prompt: "prompt", APIKey: "fake"},
+		{Backend: "codex", Model: "gpt-6.2-sol", Prompt: "prompt"},
 		{Backend: "cursor", Model: "grok-4.7-high", Prompt: "prompt"},
 		{Backend: "antigravity", Model: "gemini-4-neon-medium", Prompt: "prompt"},
 	} {
@@ -505,18 +505,18 @@ func TestRawCodexRunRecordsEphemeralSession(t *testing.T) {
 	if err := os.Symlink(buildTestProvider(t), fake); err != nil {
 		t.Fatal(err)
 	}
-	invocation, err := provider.Build(provider.Request{Backend: "codex", Model: "gpt-6.1-sol", Prompt: "prompt", APIKey: "fake"})
+	invocation, err := provider.Build(provider.Request{Backend: "codex", Model: "gpt-6.2-sol", Prompt: "prompt"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	invocation.Argv[0] = fake
-	invocation.SetEnv["HATCH_TEST_SCENARIO"] = "success_text"
+	invocation.SetEnv["HATCH_TEST_SCENARIO"] = "success_codex"
 	result := NewCoordinator(NewStore(filepath.Join(t.TempDir(), "runs"))).Execute(Request{
-		Surface: "codex.raw", Backend: "codex", Provider: "openai", Model: "gpt-6.1-sol", Prompt: "prompt", Invocation: invocation,
+		Surface: "codex.sol", Backend: "codex", Provider: "openai", Model: "gpt-6.2-sol", Prompt: "prompt", Invocation: invocation,
 	})
 	if !result.OK || result.Run == nil || result.ArtifactPath == nil || result.Run.ProviderState.Retention != "unavailable" ||
 		result.Run.ProviderState.Capabilities["session_persistence"] != "disabled_ephemeral" || result.Run.ProviderState.Capabilities["recovery"] != "unsupported_ephemeral" {
-		t.Fatalf("raw Codex result = %#v", result)
+		t.Fatalf("Codex result = %#v", result)
 	}
 }
 

@@ -13,27 +13,24 @@ var effortOrder = []string{"none", "low", "medium", "high", "xhigh", "max"}
 // key: a key Hatch leaves out would fall back to whatever Pi's catalog says.
 var piThinkingKeys = []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}
 
-// piModelEfforts lists, for every model Hatch surfaces through Pi or Oh My Pi,
-// the reasoning efforts the provider accepts. Hatch writes the matching
-// thinkingLevelMap into each run's models.json and refuses any other effort.
-// This matters because Pi never refuses a level: it rounds a level the model
-// lacks up to the next one it has (Pi 0.85.1 clampThinkingLevel), so
-// DeepSeek asked for "medium" ran at "high" and "none" still thought at "low".
+// modelEfforts lists, for every surfaced model with an effort setting except
+// Claude Code's, the reasoning efforts the provider accepts; Hatch refuses any
+// other effort before launch. For Pi and Oh My Pi models it also writes the
+// matching thinkingLevelMap into each run's models.json. That matters because
+// Pi never refuses a level: it rounds a level the model lacks up to the next
+// one it has (Pi 0.85.1 clampThinkingLevel), so DeepSeek asked for "medium"
+// ran at "high" and "none" still thought at "low".
 //
 // A model missing here gets no default from Hatch, so Pi would fall back to
 // the user's defaultThinkingLevel; TestEverySurfacedPiModelDeclaresEfforts
 // keeps that from happening to a surfaced alias.
-var piModelEfforts = map[string][]string{
-	// Personal OpenAI account (hatch codex). Astra and Sol refuse "none";
-	// GPT-5.x has no "max".
-	"openai/gpt-6.2-astra": {"low", "medium", "high", "xhigh", "max"},
-	"openai/gpt-6.2-sol":   {"low", "medium", "high", "xhigh", "max"},
-	"openai/gpt-6.1-sol":   {"low", "medium", "high", "xhigh", "max"},
-	"openai/gpt-6.1-terra": {"none", "low", "medium", "high", "xhigh", "max"},
-	"openai/gpt-6-luna":    {"none", "low", "medium", "high", "xhigh", "max"},
-	"openai/gpt-5.4-nano":  {"none", "low", "medium", "high", "xhigh"},
-	"openai/gpt-5.4-mini":  {"none", "low", "medium", "high", "xhigh"},
-	"openai/gpt-5.5":       {"none", "low", "medium", "high", "xhigh"},
+var modelEfforts = map[string][]string{
+	// Codex CLI on the ChatGPT subscription (hatch codex). Astra and Sol
+	// refuse "none" (checked live 2026-12-04).
+	"gpt-6.2-astra": {"low", "medium", "high", "xhigh", "max"},
+	"gpt-6.2-sol":   {"low", "medium", "high", "xhigh", "max"},
+	"gpt-6.1-terra": {"none", "low", "medium", "high", "xhigh", "max"},
+	"gpt-6-luna":    {"none", "low", "medium", "high", "xhigh", "max"},
 
 	// Zeta Bedrock. Claude takes the efforts Claude Code takes; Fable always
 	// thinks.
@@ -58,7 +55,7 @@ var piModelEfforts = map[string][]string{
 // as Pi's "off" level, sent as "none"), and every other level is null, which
 // Pi treats as not offered.
 func piThinkingLevelMap(model string) map[string]any {
-	efforts, ok := piModelEfforts[model]
+	efforts, ok := modelEfforts[model]
 	if !ok {
 		return nil
 	}
@@ -119,8 +116,8 @@ func ModelEfforts(backend, model string) (efforts []string, def string) {
 	switch backend {
 	case "claude":
 		efforts = claudeEffortList
-	case "pi", "omp":
-		efforts = piModelEfforts[model]
+	case "codex", "pi", "omp":
+		efforts = modelEfforts[model]
 	}
 	return efforts, defaultEffort(efforts)
 }

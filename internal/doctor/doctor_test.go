@@ -73,10 +73,29 @@ func TestCheckPiModelsReportsMissingPi(t *testing.T) {
 	}
 }
 
-func TestCodexDoctorCoversEverySurfaceAlias(t *testing.T) {
-	models := modelValues(provider.CodexSurfaceModels)
-	if len(models) != 6 {
-		t.Fatalf("doctor covers %d Codex models, want 6: %v", len(models), models)
+func TestCheckCodexLogin(t *testing.T) {
+	for _, test := range []struct {
+		script string
+		ok     bool
+		detail string
+	}{
+		{"printf 'Logged in using ChatGPT\\n'", true, "Logged in using ChatGPT"},
+		{"printf 'Logged in using an API key - sk-***\\n'", false, "needs the ChatGPT login"},
+		{"printf 'Not logged in\\n'; exit 1", false, "run codex login"},
+	} {
+		directory := t.TempDir()
+		if err := os.WriteFile(filepath.Join(directory, "codex"), []byte("#!/bin/sh\n"+test.script+"\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("PATH", directory)
+		check := checkCodexLogin()
+		if check.OK != test.ok || !strings.Contains(check.Detail, test.detail) {
+			t.Fatalf("script %q: check = %#v", test.script, check)
+		}
+	}
+	t.Setenv("PATH", t.TempDir())
+	if check := checkCodexLogin(); check.OK || !strings.Contains(check.Detail, "not installed") {
+		t.Fatalf("missing codex: check = %#v", check)
 	}
 }
 

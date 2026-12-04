@@ -334,7 +334,7 @@ func (c Coordinator) Execute(req Request) PublicResult {
 		Retention: interpretation.Retention, NativeIDState: interpretation.NativeIDState,
 		Capabilities: interpretation.Capabilities,
 	}
-	if isRawCodexInvocation(req.Invocation) {
+	if isCodexInvocation(req.Invocation) {
 		state.Retention = "unavailable"
 		state.Capabilities["session_persistence"] = "disabled_ephemeral"
 		state.Capabilities["recovery"] = "unsupported_ephemeral"
@@ -687,8 +687,10 @@ func prepareProviderState(artifact *Artifact, invocation *provider.Invocation) (
 	return func() {}, nil
 }
 
-func isRawCodexInvocation(invocation provider.Invocation) bool {
-	return len(invocation.Argv) > 0 && invocation.Adapter == "raw" && filepath.Base(invocation.Argv[0]) == "codex"
+// isCodexInvocation reports a codex exec run, JSON or plain text. Both pass
+// --ephemeral, so codex keeps no session to resume.
+func isCodexInvocation(invocation provider.Invocation) bool {
+	return len(invocation.Argv) > 0 && filepath.Base(invocation.Argv[0]) == "codex"
 }
 
 func linkUserPiLikeConfig(adapter, targetRoot string) {

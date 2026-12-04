@@ -19,10 +19,6 @@ func PiDCGGuardSource() []byte {
 	return data
 }
 
-// openAIPriorityServiceTier is the OpenAI service tier that puts a request in
-// the priority processing queue.
-const openAIPriorityServiceTier = "priority"
-
 // piCatalogGaps are surfaced models newer than Pi's built-in catalog, keyed by
 // the "provider/id" form Hatch passes to --model. Hatch declares them in the
 // per-run models.json so a stale Pi catalog never blocks a current alias.
@@ -46,18 +42,6 @@ var piCatalogGaps = map[string]func() map[string]any{
 	},
 	"amazon-bedrock/global.openai.gpt-6.1-terra": func() map[string]any {
 		return piOpenAIModel("global.openai.gpt-6.1-terra", "GPT-6.1 Terra (Global)", "bedrock-converse-stream")
-	},
-	"openai/gpt-6.1-sol": func() map[string]any {
-		return piOpenAIModel("gpt-6.1-sol", "GPT-6.1 Sol", "openai-responses")
-	},
-	"openai/gpt-6.2-astra": func() map[string]any {
-		return piOpenAIModel("gpt-6.2-astra", "GPT-6.2 Astra", "openai-responses")
-	},
-	"openai/gpt-6.2-sol": func() map[string]any {
-		return piOpenAIModel("gpt-6.2-sol", "GPT-6.2 Sol", "openai-responses")
-	},
-	"openai/gpt-6.1-terra": func() map[string]any {
-		return piOpenAIModel("gpt-6.1-terra", "GPT-6.1 Terra", "openai-responses")
 	},
 	"opencode-go/deepseek-v4.1-flash": func() map[string]any {
 		return map[string]any{
@@ -85,25 +69,21 @@ var piCatalogGaps = map[string]func() map[string]any{
 }
 
 // piOpenAIModel declares a GPT-6.x model. Its reasoning levels come from
-// piModelEfforts, like every declared model's.
+// modelEfforts, like every declared model's.
 func piOpenAIModel(id, name, api string) map[string]any {
 	model := map[string]any{
 		"id": id, "name": name, "api": api, "reasoning": true, "input": []string{"text", "image"},
 		"contextWindow": 1050000, "maxTokens": 128000,
 	}
-	if api == "openai-responses" {
-		model["compat"] = map[string]any{"supportsStrictMode": true}
-	}
 	return model
 }
 
 // PiModelsJSON returns the per-run models.json for one model: catalog gaps,
-// the model's full reasoning level map (piModelEfforts), aggregator routing
-// pins (an OpenRouter provider order that keeps prefix caching warm) and
-// priority processing for the model and effort pairs that request it. Nil
+// the model's full reasoning level map (modelEfforts) and aggregator routing
+// pins (an OpenRouter provider order that keeps prefix caching warm). Nil
 // when Hatch has nothing to add to Pi's own catalog entry. It never contains
 // credentials.
-func PiModelsJSON(model, effort string) []byte {
+func PiModelsJSON(model string) []byte {
 	providerName, id, ok := strings.Cut(model, "/")
 	if !ok {
 		return nil
@@ -138,9 +118,6 @@ func PiModelsJSON(model, effort string) []byte {
 		}
 		if routing != nil {
 			override["compat"] = map[string]any{"openRouterRouting": routing}
-		}
-		if RequestsPriorityTier(model, effort) {
-			override["samplingParams"] = map[string]any{"service_tier": openAIPriorityServiceTier}
 		}
 		if len(override) == 0 {
 			return nil

@@ -48,9 +48,10 @@ func Run(options Options) []Check {
 		checkHarness("harness.pi", "pi"),
 		checkHarness("harness.omp", "omp"),
 		checkHarness("harness.agy", "agy"),
+		checkHarness("harness.codex", "codex"),
+		checkCodexLogin(),
 		checkCursorModel(options.Cursor, options.CursorRejects),
 		checkPiModels("bedrock.catalog", modelValues(provider.BedrockSurfaceModels)),
-		checkPiModels("codex.catalog", modelValues(provider.CodexSurfaceModels)),
 		checkAntigravityModels("gemini.catalog", modelValues(provider.GeminiSurfaceModels)),
 		checkPiModels("openrouter.catalog", modelValues(provider.OpenRouterSurfaceModels)),
 		checkPiModels("opencode-go.catalog", modelValues(provider.OpenCodeGoSurfaceModels)),
@@ -79,6 +80,53 @@ func checkHarness(name, binary string) Check {
 		version = "installed"
 	}
 	return Check{Name: name, OK: true, Detail: version}
+}
+
+// checkCodexLogin passes only when codex is signed in with ChatGPT: hatch codex
+// runs on that subscription and never on an API key.
+func checkCodexLogin() Check {
+	const name = "codex.login"
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, "codex", "login", "status")
+	command.Env = withoutEnv(os.Environ(), "OPENAI_API_KEY", "CODEX_API_KEY")
+	output, err := command.CombinedOutput()
+	status := strings.TrimSpace(string(output))
+	switch {
+	case ctx.Err() == context.DeadlineExceeded:
+		return Check{Name: name, Detail: "codex login status timed out after 10s"}
+	case err != nil:
+		if _, ok := err.(*exec.Error); ok {
+			return Check{Name: name, Detail: "codex is not installed"}
+		}
+		return Check{Name: name, Detail: "not signed in (" + defaultText(status, err.Error()) + "); run codex login and choose ChatGPT"}
+	case strings.Contains(status, "ChatGPT"):
+		return Check{Name: name, OK: true, Detail: status}
+	default:
+		return Check{Name: name, Detail: defaultText(status, "unknown login") + "; hatch codex needs the ChatGPT login (codex login), not an API key"}
+	}
+}
+
+func withoutEnv(environ []string, names ...string) []string {
+	result := make([]string, 0, len(environ))
+	for _, entry := range environ {
+		name, _, _ := strings.Cut(entry, "=")
+		drop := false
+		for _, unwanted := range names {
+			drop = drop || name == unwanted
+		}
+		if !drop {
+			result = append(result, entry)
+		}
+	}
+	return result
+}
+
+func defaultText(value, fallback string) string {
+	if value == "" {
+		return fallback
+	}
+	return value
 }
 
 func modelValues(catalog map[string]string) []string {

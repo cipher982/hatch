@@ -43,26 +43,20 @@ type ModelSpec struct {
 	// (`hatch bedrock opus`), so it cannot shadow another surface's bare alias
 	// (`hatch opus`).
 	NoShorthand bool `json:"no_shorthand,omitempty"`
-	// PriorityEfforts lists the reasoning efforts that request the provider's
-	// priority processing tier. Priority is billed above standard rates, so it
-	// stays opt-in per model and effort instead of a blanket default.
-	PriorityEfforts []string `json:"priority_efforts,omitempty"`
 }
 
 // ModelRegistry is the single source of truth for surfaced models in Hatch.
 // Order defines the stable public model preference used for help and choices.
 var ModelRegistry = []ModelSpec{
-	// Codex: the personal OpenAI account (ChatGPT/Codex subscription or an OpenAI
-	// API key). Explicit-only (`hatch codex <alias>`): bare OpenAI aliases
-	// resolve to the Bedrock surface below, which is the Zeta route.
-	// "max" was a GPT-5.5 compatibility alias; retired so `max` reads as an
-	// error, not as a model, now that it is also an effort level.
-	{Surface: "codex", Alias: "astra", Model: "openai/gpt-6.2-astra", Backend: "pi", NoShorthand: true, Deprecated: []string{"max"}},
-	{Surface: "codex", Alias: "sol", Model: "openai/gpt-6.2-sol", Backend: "pi", NoShorthand: true},
-	{Surface: "codex", Alias: "terra", Model: "openai/gpt-6.1-terra", Backend: "pi", NoShorthand: true},
-	{Surface: "codex", Alias: "luna", Model: "openai/gpt-6-luna", Backend: "pi", NoShorthand: true, PriorityEfforts: []string{"xhigh"}},
-	{Surface: "codex", Alias: "nano", Model: "openai/gpt-5.4-nano", Backend: "pi"},
-	{Surface: "codex", Alias: "mini", Model: "openai/gpt-5.4-mini", Backend: "pi"},
+	// Codex: OpenAI's Codex CLI on David's ChatGPT subscription login, never an
+	// API key. Explicit-only (`hatch codex <alias>`): bare OpenAI aliases
+	// resolve to the Bedrock surface below, which is the Zeta route. Retired:
+	// "nano" and "mini" (GPT-5.4, which a ChatGPT account cannot use) and
+	// "max" (GPT-5.5; also an effort level).
+	{Surface: "codex", Alias: "astra", Model: "gpt-6.2-astra", Backend: "codex", NoShorthand: true, Deprecated: []string{"max", "nano", "mini"}},
+	{Surface: "codex", Alias: "sol", Model: "gpt-6.2-sol", Backend: "codex", NoShorthand: true},
+	{Surface: "codex", Alias: "terra", Model: "gpt-6.1-terra", Backend: "codex", NoShorthand: true},
+	{Surface: "codex", Alias: "luna", Model: "gpt-6-luna", Backend: "codex", NoShorthand: true},
 
 	// Claude
 	{Surface: "claude", Alias: "haiku", Model: "claude-haiku-5-5", Backend: "claude"},
@@ -154,7 +148,6 @@ var (
 	aliasBackendMap    = map[string]string{}
 	surfacedPairMap    = map[string]bool{}
 	routingPolicyMap   = map[string]*RoutingPolicy{}
-	priorityEffortMap  = map[string]map[string]bool{}
 	routingPrefixes    = []string{}
 )
 
@@ -199,13 +192,6 @@ func init() {
 				key = spec.RoutingPrefix
 			}
 			routingPolicyMap[key] = spec.Routing
-		}
-		if len(spec.PriorityEfforts) > 0 {
-			efforts := make(map[string]bool, len(spec.PriorityEfforts))
-			for _, effort := range spec.PriorityEfforts {
-				efforts[effort] = true
-			}
-			priorityEffortMap[spec.Model] = efforts
 		}
 	}
 	for prefix := range routingPolicyMap {
@@ -275,14 +261,6 @@ func FindRoutingPolicy(model string) *RoutingPolicy {
 		}
 	}
 	return nil
-}
-
-// RequestsPriorityTier reports whether a surfaced model at the given reasoning
-// effort should ask its provider for priority processing (OpenAI's
-// service_tier=priority). Priority is billed above standard rates, so only the
-// model/effort pairs declared in ModelRegistry qualify.
-func RequestsPriorityTier(model, effort string) bool {
-	return priorityEffortMap[model][effort]
 }
 
 // PublicModelOrder returns the documented public alias order across all surfaces.

@@ -22,10 +22,10 @@ func TestParseSurfacedCommands(t *testing.T) {
 		{[]string{"gemini", "neon", "--json", "-"}, "antigravity", "gemini-4-neon-medium"},
 		{[]string{"gemini", "carbon", "--json", "-"}, "antigravity", "gemini-4-carbon-medium"},
 		{[]string{"gemini", "hydrogen", "--json", "-"}, "antigravity", "gemini-4-hydrogen-medium"},
-		{[]string{"codex", "astra", "--json", "-"}, "pi", "openai/gpt-6.2-astra"},
-		{[]string{"codex", "sol", "--json", "-"}, "pi", "openai/gpt-6.2-sol"},
-		{[]string{"codex", "terra", "--json", "-"}, "pi", "openai/gpt-6.1-terra"},
-		{[]string{"codex", "luna", "--json", "-"}, "pi", "openai/gpt-6-luna"},
+		{[]string{"codex", "astra", "--json", "-"}, "codex", "gpt-6.2-astra"},
+		{[]string{"codex", "sol", "--json", "-"}, "codex", "gpt-6.2-sol"},
+		{[]string{"codex", "terra", "--json", "-"}, "codex", "gpt-6.1-terra"},
+		{[]string{"codex", "luna", "--json", "-"}, "codex", "gpt-6-luna"},
 		{[]string{"openrouter", "deepseek", "--json", "-"}, "pi", "openrouter/deepseek/deepseek-v4.1-flash-1017"},
 		{[]string{"opencode-go", "deepseek", "--json", "-"}, "pi", "opencode-go/deepseek-v4.1-flash"},
 		{[]string{"openrouter", "glm-5.3-flash", "--json", "-"}, "pi", "openrouter/z-ai/glm-5.3-flash"},
@@ -136,7 +136,7 @@ func TestNormalizeSurfaceCompatibility(t *testing.T) {
 	}{
 		{"explicit backend wins", []string{"-b", "zai", "codex", "review"}, []string{"-b", "zai", "codex", "review"}},
 		{"explicit backend equals wins", []string{"--backend=codex", "claude", "review"}, []string{"--backend=codex", "claude", "review"}},
-		{"explicit model wins", []string{"codex", "--model", "openai/gpt-5.4", "review"}, []string{"--backend", "pi", "--model", "openai/gpt-5.4", "review"}},
+		{"explicit model wins", []string{"codex", "--model", "gpt-6.2-sol-preview", "review"}, []string{"--backend", "codex", "--model", "gpt-6.2-sol-preview", "review"}},
 		{"explicit model equals routes", []string{"--model=openai/gpt-5.4", "review"}, []string{"--backend", "pi", "--model=openai/gpt-5.4", "review"}},
 		{"model shorthand", []string{"astra", "review"}, []string{"--backend", "pi", "--model", "amazon-bedrock/global.openai.gpt-6.2-astra", "review"}},
 		{"cursor raw override", []string{"cursor", "grok", "--model", "cursor-grok-4.5-low", "review"}, []string{"--backend", "cursor", "--model", "cursor-grok-4.5-low", "review"}},
@@ -248,7 +248,6 @@ func TestParseTerraRoutesToBedrockByDefault(t *testing.T) {
 	}{
 		{[]string{"terra", "review"}, "amazon-bedrock/global.openai.gpt-6.1-terra"},
 		{[]string{"bedrock", "terra", "review"}, "amazon-bedrock/global.openai.gpt-6.1-terra"},
-		{[]string{"codex", "terra", "review"}, "openai/gpt-6.1-terra"},
 	}
 	for _, test := range tests {
 		got, err := Parse(test.args, true)
@@ -258,6 +257,10 @@ func TestParseTerraRoutesToBedrockByDefault(t *testing.T) {
 		if got.Model != test.want || got.Backend != "pi" {
 			t.Fatalf("Parse(%v) = %#v, want %s on pi", test.args, got, test.want)
 		}
+	}
+	// The personal account is only the explicit codex surface, on the Codex CLI.
+	if got, err := Parse([]string{"codex", "terra", "review"}, true); err != nil || got.Backend != "codex" || got.Model != "gpt-6.1-terra" {
+		t.Fatalf("Parse(codex terra) = %#v, %v", got, err)
 	}
 }
 

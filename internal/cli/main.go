@@ -114,7 +114,7 @@ func MainContext(ctx context.Context, args []string, stdin io.Reader, stdout, st
 		credentialEnvironment = "OPENROUTER_API_KEY"
 	} else if strings.HasPrefix(request.Model, "opencode-go/") {
 		credentialEnvironment = "OPENCODE_API_KEY"
-	} else if strings.HasPrefix(request.Model, "openai/") || request.Backend == "codex" {
+	} else if strings.HasPrefix(request.Model, "openai/") {
 		credentialEnvironment = "OPENAI_API_KEY"
 	} else if request.Backend == "cursor" {
 		credentialEnvironment = "CURSOR_API_KEY"
@@ -131,7 +131,7 @@ func MainContext(ctx context.Context, args []string, stdin io.Reader, stdout, st
 	if strings.HasPrefix(request.Model, "opencode-go/") && apiKey == "" {
 		return renderConfigError(request.JSON, stdout, stderr, fmt.Errorf("OPENCODE_API_KEY is not set or available from the configured credential helper"))
 	}
-	if (strings.HasPrefix(request.Model, "openai/") || request.Backend == "codex") && apiKey == "" {
+	if strings.HasPrefix(request.Model, "openai/") && apiKey == "" {
 		return renderConfigError(request.JSON, stdout, stderr, fmt.Errorf("OPENAI_API_KEY is not set or available from the configured credential helper"))
 	}
 	surface, providerName := identity(request.Backend, request.Model)
@@ -148,6 +148,7 @@ func MainContext(ctx context.Context, args []string, stdin io.Reader, stdout, st
 		Backend: request.Backend, Model: request.Model, Prompt: providerPrompt, CWD: request.CWD,
 		ReasoningEffort: request.ReasoningEffort, OutputFormat: request.OutputFormat, APIKey: apiKey,
 		RawStructuredOutput:    request.OutputFormatExplicit && request.OutputFormat == "stream-json",
+		PlainTextOutput:        request.OutputFormatExplicit && request.OutputFormat == "text",
 		SkipGitRepoCheck:       request.SkipGitRepoCheck,
 		IncludePartialMessages: request.IncludePartialMessages,
 	})
@@ -166,7 +167,7 @@ func MainContext(ctx context.Context, args []string, stdin io.Reader, stdout, st
 		credentialNames = append(credentialNames, "OPENROUTER_API_KEY")
 	} else if strings.HasPrefix(request.Model, "opencode-go/") {
 		credentialNames = append(credentialNames, "OPENCODE_API_KEY")
-	} else if strings.HasPrefix(request.Model, "openai/") || request.Backend == "codex" {
+	} else if strings.HasPrefix(request.Model, "openai/") {
 		credentialNames = append(credentialNames, "OPENAI_API_KEY")
 	} else if request.Backend == "cursor" && apiKey != "" {
 		credentialNames = append(credentialNames, "CURSOR_API_KEY")
@@ -352,6 +353,13 @@ func identity(backend, model string) (string, string) {
 			}
 		}
 		return "antigravity.raw", "google"
+	case "codex":
+		for alias, configured := range surfaces["codex"].models {
+			if configured == model {
+				return "codex." + alias, "openai"
+			}
+		}
+		return "codex.raw", "openai"
 	case "pi", "omp":
 		for alias, configured := range surfaces["bedrock"].models {
 			if configured == model {
@@ -366,11 +374,6 @@ func identity(backend, model string) (string, string) {
 		for alias, configured := range surfaces["opencode-go"].models {
 			if configured == model {
 				return "opencode-go." + alias, "opencode-go"
-			}
-		}
-		for alias, configured := range surfaces["codex"].models {
-			if configured == model {
-				return "codex." + alias, "openai"
 			}
 		}
 		if strings.HasPrefix(model, "amazon-bedrock/") {
@@ -405,7 +408,7 @@ Model-first aliases (each surface bills a different account):
   Claude (personal Max subscription):   haiku, sonnet, opus, fable, fable-5.2
   Bedrock (Zeta AWS, Claude + OpenAI):  opus, sonnet (Claude 5.5), fable (Fable 5.2);
                                         astra, sol (GPT-6.2), terra (GPT-6.1), luna (GPT-6)
-  Codex (personal OpenAI, explicit):    hatch codex <astra|sol|terra|luna>
+  Codex (ChatGPT subscription):         hatch codex <astra|sol|terra|luna> (Codex CLI)
   Cursor (Zeta Cursor subscription):    grok, kimi-k3, gemini-4-carbon
   Gemini (personal Google AI Ultra):    neon, carbon, hydrogen (Antigravity CLI: agy)
   OpenCode Go (flat-rate Go plan):      deepseek (the bare "hatch deepseek" alias)
@@ -414,7 +417,8 @@ Model-first aliases (each surface bills a different account):
   OpenAI models are served by Bedrock on the Zeta AWS account, so the bare
   astra/sol/terra/luna aliases resolve to "hatch bedrock" (astra = GPT-6.2 Astra,
   sol = GPT-6.2 Sol, terra = GPT-6.1 Terra, luna = GPT-6 Luna). Use
-  "hatch codex <alias>" only for the personal OpenAI account. Bedrock's Claude
+  "hatch codex <alias>" for personal work: it runs OpenAI's Codex CLI on the
+  ChatGPT subscription login and never an API key. Bedrock's Claude
   aliases stay explicit-only, so bare opus/sonnet/fable remain the personal
   Claude route. The surface names the account that pays; Hatch picks the agent
   runtime per model, so there is no harness flag.
@@ -480,5 +484,6 @@ Credential helper:
   HATCH_CREDENTIAL_HELPER must name an explicitly configured absolute executable.
 
 Provider environment:
-  OPENAI_API_KEY, OPENROUTER_API_KEY, OPENCODE_API_KEY, CURSOR_API_KEY, AWS_PROFILE, AWS_REGION
+  OPENROUTER_API_KEY, OPENCODE_API_KEY, CURSOR_API_KEY, AWS_PROFILE, AWS_REGION
+  (codex uses its ChatGPT login and ignores OPENAI_API_KEY and CODEX_API_KEY)
 `

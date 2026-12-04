@@ -136,7 +136,7 @@ hatch openrouter glm-5.3-flash "Fix the failing tests"
 | --- | --- |
 | `hatch claude <haiku\|sonnet\|opus\|fable\|fable-5.2>` | Local Claude Code CLI login (David's personal subscription) |
 | `hatch bedrock <opus\|sonnet\|fable\|astra\|sol\|terra\|luna>` | Claude Opus/Sonnet 5.5, Fable 5.2 and OpenAI GPT-6.x on Zeta's AWS Bedrock account, run by Pi (Fable by Oh My Pi) |
-| `hatch codex <astra\|sol\|terra\|luna>` | OpenAI coding models on the personal OpenAI account (ChatGPT/Codex subscription or API key); the Zeta route is `hatch bedrock` |
+| `hatch codex <astra\|sol\|terra\|luna>` | OpenAI's Codex CLI on the ChatGPT subscription login (never an API key); the Zeta route is `hatch bedrock` |
 | `hatch cursor <grok|kimi-k3|gemini-4-carbon>` | Local Cursor Agent CLI login (Zeta-account Cursor subscription) for Grok, Kimi, and Zeta Gemini work |
 | `hatch gemini <neon\|carbon\|hydrogen>` | Google Antigravity CLI (`agy`) with `gemini-4-{neon,carbon,hydrogen}-medium` on the personal Google AI Ultra subscription |
 | `hatch opencode-go <deepseek>` | Pi with the OpenCode Go plan (`deepseek` = V4.1 Flash; bare `hatch deepseek` runs this) |
@@ -200,7 +200,7 @@ Each surface bills a different account:
 | --- | --- | --- |
 | `claude` | Personal Claude Max subscription (Claude Code login) | haiku, sonnet, opus, fable, fable-5.2 |
 | `bedrock` | Zeta AWS Bedrock, SSO profile `zh-ml-mlengineer` | Claude Opus/Sonnet 5.5, Claude Fable 5.2 (`fable`, explicit only) and OpenAI GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna |
-| `codex` | Personal OpenAI account (ChatGPT/Codex subscription, or an OpenAI API key) | astra, sol, terra, luna (plus `nano`, `mini`) |
+| `codex` | ChatGPT subscription through the Codex CLI login | astra, sol, terra, luna |
 | `cursor` | Zeta-account Cursor subscription | grok, kimi-k3, gemini-4-carbon |
 | `gemini` | Personal Google AI Ultra subscription (Antigravity CLI) | neon, carbon, hydrogen |
 | `opencode-go` | OpenCode Go flat-rate plan | deepseek |
@@ -229,7 +229,8 @@ efforts, including `none` and `max`.
 
 Callers name the surface (who pays) and the model; Hatch picks the runtime.
 Claude runs on Claude Code, Cursor on `cursor-agent`, Gemini on Antigravity
-(`agy`), and every Bedrock, Codex, OpenCode Go and OpenRouter model on Pi,
+(`agy`), Codex on OpenAI's Codex CLI, and every Bedrock, OpenCode Go and
+OpenRouter model on Pi,
 except `bedrock fable`, which runs on Oh My Pi because Pi's Bedrock requests
 for Fable 5.x are refused on Zeta's account. There is no harness flag. Hatch writes a per-run `models.json` for any surfaced
 model newer than the installed Pi's catalog, so an old Pi never blocks a
@@ -264,19 +265,12 @@ have no effort setting and refuse `--reasoning-effort`; Gemini's tier is part
 of the Antigravity model id. Unknown OpenAI models require an explicit effort
 before Hatch launches them.
 
-`luna` at `xhigh` is the one model/effort pair that opts into OpenAI Fast mode
-(`service_tier=priority`), which is billed above standard rates. Every other
-run stays on the default tier. Pi receives the tier as a `service_tier` sampling
-parameter in the per-run `models.json`, which also carries aggregator routing
-pins and models missing from Pi's catalog, and Oh My Pi receives
-`--service-tier priority`, so the choice never depends on local provider
-configuration. The raw Codex backend has no equivalent and stays on the
-standard tier.
-
 Every run sees the same setup as a normal launch of its CLI: the user's
-instructions, skills, hooks and config. Raw Codex uses the user's own
-`CODEX_HOME`; Hatch passes its key as `CODEX_API_KEY`, which `codex exec` bills
-instead of a stored ChatGPT login, and runs it ephemerally.
+instructions, skills, hooks and config. Codex runs `codex exec --json
+--ephemeral` with the user's own `CODEX_HOME` and its ChatGPT login; Hatch
+removes `OPENAI_API_KEY` and `CODEX_API_KEY` from its environment and refuses
+`--api-key`, so a run can never bill the OpenAI API. `hatch doctor` fails
+`codex.login` unless `codex login status` reports a ChatGPT login.
 Pi and Oh My Pi receive per-run `PI_CODING_AGENT_DIR` and
 `PI_CODING_AGENT_SESSION_DIR` paths that link the user's config, disable native
 session persistence for one-shot runs, and record their JSON event streams in
@@ -303,10 +297,11 @@ Install and authenticate the relevant native CLI first:
 
 - `claude` for the Claude surface
 - `cursor-agent` for Cursor
-- `pi` for the Bedrock, Codex, OpenCode Go and OpenRouter surfaces, and `omp`
+- `codex` signed in with ChatGPT (`codex login`) for the Codex surface
+- `pi` for the Bedrock, OpenCode Go and OpenRouter surfaces, and `omp`
   for `hatch bedrock fable`
 - `agy` for the Gemini surface (Google Antigravity CLI)
-- an `OPENAI_API_KEY` for Codex, or an `OPENROUTER_API_KEY` for
+- an `OPENCODE_API_KEY` for OpenCode Go, or an `OPENROUTER_API_KEY` for
   OpenRouter; Cursor login or `CURSOR_API_KEY` for Cursor
 
 Then make a call. When stdout is not a terminal, Hatch automatically emits one

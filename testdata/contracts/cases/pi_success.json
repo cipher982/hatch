@@ -5,22 +5,21 @@
     "pi"
   ],
   "arguments": [
-    "codex",
-    "astra",
+    "deepseek",
     "--json",
     "-"
   ],
   "stdin": "oracle prompt",
   "scenario": "success_pi",
   "environment": {
-    "OPENAI_API_KEY": "fake-test-key",
+    "OPENCODE_API_KEY": "fake-test-key",
     "HATCH_TEST_SESSION": "pi-session-oracle"
   },
   "expected": {
     "exit_code": 0,
     "stderr_contains": [
-      "[hatch] Codex started",
-      "[hatch] Codex completed"
+      "[hatch] OpenCode Go started",
+      "[hatch] OpenCode Go completed"
     ],
     "result": {
       "ok": true,
@@ -44,9 +43,9 @@
       "--no-prompt-templates",
       "--no-themes",
       "--model",
-      "openai/gpt-6.2-astra",
+      "opencode-go/deepseek-v4.1-flash",
       "--thinking",
-      "medium",
+      "high",
       "$PREPARED_PROMPT"
     ],
     "provider_stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",

@@ -16,13 +16,16 @@ Start with the conclusion or recommendation, then give only the key supporting e
 Return a concise status with findings, confidence, unresolved questions, and the exact next action. An incomplete or timed-out run must never be presented as approved or complete. If blocked or running low on budget, return the best current findings and state what is uncertain. If the request explicitly asks for exhaustive or deep work, honor that within the deadline.`
 
 type Request struct {
-	Backend                string
-	Model                  string
-	Prompt                 string
-	CWD                    string
-	ReasoningEffort        string
-	OutputFormat           string
-	RawStructuredOutput    bool
+	Backend             string
+	Model               string
+	Prompt              string
+	CWD                 string
+	ReasoningEffort     string
+	OutputFormat        string
+	RawStructuredOutput bool
+	// PlainTextOutput is an explicit --output-format text: raw codex then
+	// returns codex's plain final message instead of its JSON events.
+	PlainTextOutput        bool
 	APIKey                 string
 	SkipGitRepoCheck       bool
 	IncludePartialMessages bool
@@ -152,24 +155,34 @@ func buildInvocation(req Request, policy ReasoningPolicy) (Invocation, error) {
 	case "pi", "omp":
 		return buildPiLikeInvocation(req, policy)
 	case "codex":
-		if req.APIKey == "" {
-			return Invocation{}, fmt.Errorf("OPENAI_API_KEY not set and no api_key provided")
+		// OpenAI's Codex CLI on David's ChatGPT subscription login
+		// (~/.codex/auth.json). API keys are never used: every OpenAI key is
+		// removed from the environment, so codex cannot switch to API billing.
+		if req.APIKey != "" {
+			return Invocation{}, fmt.Errorf("--api-key is not used by codex: it runs on the ChatGPT login (codex login)")
 		}
 		argv := []string{"codex", "exec", "--dangerously-bypass-approvals-and-sandbox", "--ephemeral"}
+		// A surfaced run streams JSON events for the codex adapter. An explicit
+		// --output-format text keeps codex's plain final message (raw adapter).
+		adapter, streamFormat := "codex", "jsonl"
+		if req.PlainTextOutput {
+			adapter, streamFormat = "raw", "text"
+		} else {
+			argv = append(argv, "--json")
+		}
 		if req.Model != "" {
 			argv = append(argv, "-m", req.Model)
 		}
 		argv = append(argv, "-c", "model_reasoning_effort="+policy.Effort)
-		if req.SkipGitRepoCheck {
+		// Agents call Hatch from scratch directories, so a surfaced run never
+		// requires a git repository.
+		if req.SkipGitRepoCheck || adapter == "codex" {
 			argv = append(argv, "--skip-git-repo-check")
 		}
 		return redactInvocation(Invocation{
-			Argv: argv, Stdin: []byte(prompt), StreamFormat: "text", Adapter: "raw",
-			ReasoningPolicy: policy, TranscriptPersistence: TranscriptSuppressed,
-			// codex exec bills CODEX_API_KEY even when ~/.codex holds David's
-			// ChatGPT login, and never writes the key into that login.
-			SetEnv:   map[string]string{"CODEX_API_KEY": req.APIKey},
-			UnsetEnv: []string{"CODEX_HOME", "CLAUDE_CODE_USE_BEDROCK"},
+			Argv: argv, Stdin: []byte(prompt), StreamFormat: streamFormat, Adapter: adapter,
+			ReasoningPolicy: policy, TranscriptPersistence: TranscriptSuppressed, SetEnv: map[string]string{},
+			UnsetEnv: []string{"OPENAI_API_KEY", "CODEX_API_KEY", "OPENAI_BASE_URL", "CODEX_HOME", "CLAUDE_CODE_USE_BEDROCK"},
 		}), nil
 	case "antigravity":
 		// Google's Antigravity CLI. Its print flag takes the prompt as its

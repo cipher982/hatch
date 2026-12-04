@@ -70,6 +70,9 @@ func ResolveReasoning(backend, model, requested string) (ReasoningPolicy, error)
 	case "claude":
 		return resolveClaudeReasoning(requested)
 	case "codex":
+		if efforts, declared := modelEfforts[model]; declared {
+			return resolveDeclaredReasoning(model, requested, efforts)
+		}
 		return resolveNativeReasoning("Codex", requested, model)
 	case "pi", "omp":
 		return resolvePiReasoning(backend, model, requested)
@@ -95,7 +98,7 @@ func resolvePiReasoning(backend, model, requested string) (ReasoningPolicy, erro
 	if model == "" {
 		return ReasoningPolicy{}, fmt.Errorf("%s backend requires an explicit model", backend)
 	}
-	if efforts, declared := piModelEfforts[model]; declared {
+	if efforts, declared := modelEfforts[model]; declared {
 		return resolveDeclaredReasoning(model, requested, efforts)
 	}
 	if isBedrockOpenAIModel(model) {

@@ -24,7 +24,7 @@ func TestCLILargeResultAndFailureKeepFullEvidence(t *testing.T) {
 		t.Run(scenario, func(t *testing.T) {
 			t.Setenv("HATCH_TEST_SCENARIO", scenario)
 			var stdout, stderr bytes.Buffer
-			exit := Main([]string{"-b", "codex", "--api-key", "fake-test-key", "--title", "Review oversized provider output safely", "--caller-session", "regression:large", "-"}, strings.NewReader("request"), &stdout, &stderr, false)
+			exit := Main([]string{"-b", "codex", "--output-format", "text", "--title", "Review oversized provider output safely", "--caller-session", "regression:large", "-"}, strings.NewReader("request"), &stdout, &stderr, false)
 			if (scenario == "large_answer") != (exit == 0) {
 				t.Fatalf("scenario %s exit=%d", scenario, exit)
 			}
@@ -92,7 +92,7 @@ func TestCLIScopedRecoveryAndExecutableContinuation(t *testing.T) {
 	launch := func(session string) string {
 		t.Helper()
 		var out, diag bytes.Buffer
-		if exit := Main([]string{"-b", "codex", "--api-key", "fake-test-key", "--title", "Review provider factory release readiness", "--caller-session", session, "--caller-request", "review-pair", "-C", target, "request"}, bytes.NewReader(nil), &out, &diag, false); exit != 0 {
+		if exit := Main([]string{"-b", "codex", "--output-format", "text", "--title", "Review provider factory release readiness", "--caller-session", session, "--caller-request", "review-pair", "-C", target, "request"}, bytes.NewReader(nil), &out, &diag, false); exit != 0 {
 			t.Fatalf("launch exit=%d %s", exit, diag.String())
 		}
 		var result runner.PublicResult

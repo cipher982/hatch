@@ -43,7 +43,7 @@ func Interpret(adapter string, stdout, stderr []byte) Interpretation {
 	case "antigravity":
 		result.Retention = "provider_owned"
 		result.Capabilities["identify"] = "supported"
-	case "pi", "omp":
+	case "pi", "omp", "codex":
 		result.Capabilities["identify"] = "supported"
 	}
 	var textChunks, finalChunks []string
@@ -135,6 +135,38 @@ func Interpret(adapter string, stdout, stderr []byte) Interpretation {
 			if typeName == "error" {
 				if message := piLikeErrorMessage(event); message != "" {
 					result.Error = message
+				}
+			}
+		case "codex":
+			// codex exec --json: the answer is the last agent_message; earlier
+			// ones are commentary between tool calls. Items of type "error"
+			// are non-fatal notices (an ignored config key, say) and stay in
+			// the raw stdout; a real failure is an "error" or "turn.failed"
+			// event.
+			item, _ := event["item"].(map[string]any)
+			switch typeName {
+			case "item.completed":
+				if item["type"] == "agent_message" {
+					if text, _ := item["text"].(string); strings.TrimSpace(text) != "" {
+						finalChunks = []string{text}
+					}
+				}
+			case "error":
+				if message, _ := event["message"].(string); message != "" {
+					result.Error = message
+				}
+			case "turn.failed":
+				result.TerminalMarker = "observed"
+				failure, _ := event["error"].(map[string]any)
+				message, _ := failure["message"].(string)
+				if strings.TrimSpace(message) == "" {
+					message = "Codex turn failed"
+				}
+				result.Error = message
+			case "turn.completed":
+				result.TerminalMarker = "observed"
+				if len(finalChunks) == 0 && result.Error == "" {
+					result.Error = "Codex turn completed without an answer"
 				}
 			}
 		case "antigravity":
@@ -258,6 +290,10 @@ func NativeSessionID(adapter string, event map[string]any) string {
 	case "antigravity":
 		if event["event"] == "init" {
 			key = "conversation_id"
+		}
+	case "codex":
+		if typeName == "thread.started" {
+			key = "thread_id"
 		}
 	}
 	if key == "" {

@@ -7,8 +7,8 @@
   "arguments": [
     "-b",
     "codex",
-    "--api-key",
-    "fake-test-key",
+    "--output-format",
+    "text",
     "--model",
     "gpt-test",
     "--reasoning-effort",

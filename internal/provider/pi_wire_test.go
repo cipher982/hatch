@@ -50,15 +50,12 @@ func TestPiSendsTheDeclaredEffort(t *testing.T) {
 	baseURLs := map[string]string{
 		"opencode-go": server.URL + "/opencode.ai/zen/go/v1",
 		"openrouter":  server.URL + "/openrouter.ai/api/v1",
-		"openai":      server.URL + "/api.openai.com/v1",
 	}
 
 	for _, model := range []string{
 		"opencode-go/deepseek-v4.1-flash",
 		"openrouter/deepseek/deepseek-v4.1-flash-1017",
 		"openrouter/z-ai/glm-5.3-flash",
-		"openai/gpt-6.2-sol",
-		"openai/gpt-6.1-terra",
 	} {
 		providerName, _, _ := strings.Cut(model, "/")
 		efforts, _ := ModelEfforts("pi", model)
@@ -72,14 +69,14 @@ func TestPiSendsTheDeclaredEffort(t *testing.T) {
 			mu.Unlock()
 
 			agentDir := t.TempDir()
-			writePiTestConfig(t, agentDir, model, policy.Effort, providerName, baseURLs[providerName])
+			writePiTestConfig(t, agentDir, model, providerName, baseURLs[providerName])
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 			cmd := exec.CommandContext(ctx, piBinary, "-p", "--mode", "json", "--no-session",
 				"--no-extensions", "--no-skills", "--model", model,
 				"--thinking", piThinkingLevel(policy.Effort), "hi")
 			cmd.Dir = agentDir
 			cmd.Env = append(os.Environ(), "PI_CODING_AGENT_DIR="+agentDir, "PI_TELEMETRY=0",
-				"OPENAI_API_KEY=fake", "OPENROUTER_API_KEY=fake", "OPENCODE_API_KEY=fake")
+				"OPENROUTER_API_KEY=fake", "OPENCODE_API_KEY=fake")
 			cmd.Stdin = nil
 			output, _ := cmd.CombinedOutput()
 			cancel()
@@ -100,10 +97,10 @@ func TestPiSendsTheDeclaredEffort(t *testing.T) {
 // writePiTestConfig writes the run's own models.json with the provider
 // pointed at the fake, plus a settings.json whose default level differs from
 // Hatch's, so a run that fell back to Pi's settings would show it.
-func writePiTestConfig(t *testing.T, dir, model, effort, providerName, baseURL string) {
+func writePiTestConfig(t *testing.T, dir, model, providerName, baseURL string) {
 	t.Helper()
 	config := map[string]any{"providers": map[string]any{}}
-	if raw := PiModelsJSON(model, effort); raw != nil {
+	if raw := PiModelsJSON(model); raw != nil {
 		if err := json.Unmarshal(raw, &config); err != nil {
 			t.Fatal(err)
 		}
@@ -134,7 +131,7 @@ func writePiTestConfig(t *testing.T, dir, model, effort, providerName, baseURL s
 }
 
 // sentEffort reads the effort from a chat-completions body (reasoning_effort)
-// or a Responses or OpenRouter body (reasoning.effort). A body that turns
+// or an OpenRouter body (reasoning.effort). A body that turns
 // reasoning off without naming an effort reads as "none".
 func sentEffort(body map[string]any) string {
 	if effort, ok := body["reasoning_effort"].(string); ok {
