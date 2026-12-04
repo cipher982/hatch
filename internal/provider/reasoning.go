@@ -80,8 +80,8 @@ func ResolveReasoning(backend, model, requested string) (ReasoningPolicy, error)
 		return resolveNativeReasoning("Codex", requested, model)
 	case "expert":
 		return resolveNativeReasoning("Expert", requested, model)
-	case "pi", "omp":
-		return resolvePiLikeReasoning(backend, model, requested)
+	case "pi":
+		return resolvePiReasoning(backend, model, requested)
 	case "cursor":
 		if requested != "" {
 			return ReasoningPolicy{}, fmt.Errorf("--reasoning-effort is unsupported for %s", backend)
@@ -100,7 +100,7 @@ func ResolveReasoning(backend, model, requested string) (ReasoningPolicy, error)
 	}
 }
 
-func resolvePiLikeReasoning(backend, model, requested string) (ReasoningPolicy, error) {
+func resolvePiReasoning(backend, model, requested string) (ReasoningPolicy, error) {
 	if model == "" {
 		return ReasoningPolicy{}, fmt.Errorf("%s backend requires an explicit model", backend)
 	}
@@ -184,7 +184,7 @@ func knownOpenAIModel(model string) (known, supportsNone, supportsMax bool) {
 		name = strings.TrimSuffix(name, suffix)
 	}
 	switch name {
-	case "gpt-6-astra":
+	case "gpt-6-astra", "gpt-6.2-astra", "gpt-6.2-sol":
 		return true, false, true
 	case "gpt-6.1-sol":
 		return true, false, true

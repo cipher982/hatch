@@ -340,7 +340,7 @@ func (c Coordinator) Execute(req Request) PublicResult {
 	if interpretation.NativeID != "" {
 		state.NativeID = &interpretation.NativeID
 	}
-	if req.Invocation.Adapter == "pi" || req.Invocation.Adapter == "omp" {
+	if req.Invocation.Adapter == "pi" {
 		state.Retention = "unavailable"
 		state.Capabilities["state_isolation"] = "hatch_per_run"
 		state.Capabilities["session_persistence"] = "disabled_ephemeral"
@@ -662,14 +662,14 @@ func prepareProviderState(artifact *Artifact, invocation *provider.Invocation) (
 	if invocation.SetEnv == nil {
 		invocation.SetEnv = map[string]string{}
 	}
-	// Pi and OMP get a per-run agent dir that links David's config: it holds
-	// the run's own models.json (models Pi's catalog lacks) and session files.
-	if invocation.Adapter == "pi" || invocation.Adapter == "omp" {
+	// Pi gets a per-run agent dir that links David's config: it holds the
+	// run's own models.json (models Pi's catalog lacks) and session files.
+	if invocation.Adapter == "pi" {
 		root := filepath.Join(artifact.Path, "provider", invocation.Adapter)
 		if err := secureMkdirAll(root); err != nil {
 			return nil, err
 		}
-		linkUserPiLikeConfig(invocation.Adapter, root)
+		linkUserPiConfig(root)
 		sessionDir := filepath.Join(root, "sessions")
 		if err := secureMkdirAll(sessionDir); err != nil {
 			return nil, err
@@ -689,34 +689,26 @@ func isRawCodexInvocation(invocation provider.Invocation) bool {
 	return len(invocation.Argv) > 0 && invocation.Adapter == "raw" && filepath.Base(invocation.Argv[0]) == "codex"
 }
 
-func linkUserPiLikeConfig(adapter, targetRoot string) {
+func linkUserPiConfig(targetRoot string) {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
 		return
 	}
-	candidates := []string{}
-	if adapter == "omp" {
-		candidates = append(candidates, filepath.Join(home, ".omp", "agent"))
-	} else if adapter == "pi" {
-		candidates = append(candidates, filepath.Join(home, ".pi", "agent"))
+	sourceDir := filepath.Join(home, ".pi", "agent")
+	entries, err := os.ReadDir(sourceDir)
+	if err != nil {
+		return
 	}
-	for _, sourceDir := range candidates {
-		entries, err := os.ReadDir(sourceDir)
-		if err != nil {
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() && (name == "sessions" || name == "terminal-sessions" || name == "logs") {
 			continue
 		}
-		for _, entry := range entries {
-			name := entry.Name()
-			if entry.IsDir() && (name == "sessions" || name == "terminal-sessions" || name == "logs") {
-				continue
-			}
-			destPath := filepath.Join(targetRoot, name)
-			if _, err := os.Lstat(destPath); err == nil {
-				continue
-			}
-			sourcePath := filepath.Join(sourceDir, name)
-			_ = os.Symlink(sourcePath, destPath)
+		destPath := filepath.Join(targetRoot, name)
+		if _, err := os.Lstat(destPath); err == nil {
+			continue
 		}
+		_ = os.Symlink(filepath.Join(sourceDir, name), destPath)
 	}
 }
 func displayReasoningEffort(policy provider.ReasoningPolicy) string {

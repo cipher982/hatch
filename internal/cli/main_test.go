@@ -68,10 +68,10 @@ func TestMainRawCodexVerticalSlice(t *testing.T) {
 	}
 }
 
-func TestMainSelectsOMPForSurfacedCodexRun(t *testing.T) {
+func TestMainRunsSurfacedModelsOnPi(t *testing.T) {
 	root := t.TempDir()
 	fake := buildTestProviderForCLI(t, root)
-	if err := os.Symlink(fake, filepath.Join(root, "omp")); err != nil {
+	if err := os.Symlink(fake, filepath.Join(root, "pi")); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "aws"), []byte("#!/bin/sh\nprintf '{\"Account\":\"123\"}\\n'\n"), 0o700); err != nil {
@@ -79,12 +79,12 @@ func TestMainSelectsOMPForSurfacedCodexRun(t *testing.T) {
 	}
 	t.Setenv("PATH", root+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("OPENAI_API_KEY", "test-key")
-	t.Setenv("HATCH_TEST_SCENARIO", "success_omp")
-	t.Setenv("HATCH_TEST_SESSION", "omp-session-cli")
+	t.Setenv("HATCH_TEST_SCENARIO", "success_pi")
+	t.Setenv("HATCH_TEST_SESSION", "pi-session-cli")
 	t.Setenv("HATCH_RUN_ARTIFACT_ROOT", filepath.Join(root, "runs"))
 
 	var stdout, stderr bytes.Buffer
-	exitCode := Main([]string{"codex", "astra", "--harness", "omp", "--json", "prompt"}, bytes.NewReader(nil), &stdout, &stderr, true)
+	exitCode := Main([]string{"codex", "astra", "--json", "prompt"}, bytes.NewReader(nil), &stdout, &stderr, true)
 	if exitCode != 0 {
 		t.Fatalf("exit=%d stderr=%s stdout=%s", exitCode, stderr.String(), stdout.String())
 	}
@@ -100,17 +100,18 @@ func TestMainSelectsOMPForSurfacedCodexRun(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if !result.OK || result.Output != "fake success_omp output" || result.Run.Surface != "codex.astra" || result.Run.Backend != "omp" || result.Run.Model != "openai/gpt-6-astra" {
-		t.Fatalf("unexpected OMP result: %#v", result)
+	if !result.OK || result.Output != "fake success_pi output" || result.Run.Surface != "codex.astra" || result.Run.Backend != "pi" || result.Run.Model != "openai/gpt-6.2-astra" {
+		t.Fatalf("unexpected Pi result: %#v", result)
 	}
 	for _, test := range []struct {
 		args           []string
 		surface, model string
 	}{
-		{[]string{"sol", "--harness", "omp", "--json", "prompt"}, "bedrock.sol", "amazon-bedrock/global.openai.gpt-6.1-sol"},
-		{[]string{"terra", "--harness", "omp", "--json", "prompt"}, "bedrock.terra", "amazon-bedrock/global.openai.gpt-6.1-terra"},
-		{[]string{"luna", "--harness", "omp", "--json", "prompt"}, "bedrock.luna", "amazon-bedrock/global.openai.gpt-6-luna"},
-		{[]string{"codex", "sol", "--harness", "omp", "--json", "prompt"}, "codex.sol", "openai/gpt-6.1-sol"},
+		{[]string{"sol", "--json", "prompt"}, "bedrock.sol", "amazon-bedrock/global.openai.gpt-6.2-sol"},
+		{[]string{"terra", "--json", "prompt"}, "bedrock.terra", "amazon-bedrock/global.openai.gpt-6.1-terra"},
+		{[]string{"luna", "--json", "prompt"}, "bedrock.luna", "amazon-bedrock/global.openai.gpt-6-luna"},
+		{[]string{"bedrock", "fable", "--json", "prompt"}, "bedrock.fable", "amazon-bedrock/global.anthropic.claude-fable-5-2"},
+		{[]string{"codex", "sol", "--json", "prompt"}, "codex.sol", "openai/gpt-6.2-sol"},
 	} {
 		stdout.Reset()
 		stderr.Reset()
@@ -120,7 +121,7 @@ func TestMainSelectsOMPForSurfacedCodexRun(t *testing.T) {
 		if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
 			t.Fatal(err)
 		}
-		if !result.OK || result.Run.Surface != test.surface || result.Run.Backend != "omp" || result.Run.Model != test.model {
+		if !result.OK || result.Run.Surface != test.surface || result.Run.Backend != "pi" || result.Run.Model != test.model {
 			t.Fatalf("unexpected GPT-6 result for %v: %#v", test.args, result)
 		}
 	}
@@ -172,7 +173,8 @@ func buildTestProviderForCLI(t *testing.T, root string) string {
 
 func TestIdentityUsesStableSurfaceAliases(t *testing.T) {
 	for _, test := range []struct{ model, backend, want string }{
-		{"openai/gpt-6-astra", "pi", "codex.astra"},
+		{"openai/gpt-6.2-astra", "pi", "codex.astra"},
+		{"amazon-bedrock/global.anthropic.claude-fable-5-2", "pi", "bedrock.fable"},
 		{"openai/gpt-5.4-nano", "pi", "codex.nano"},
 		{"kimi-k3", "cursor", "cursor.kimi-k3"},
 		{"gemini-4-carbon-medium", "cursor", "cursor.gemini-4-carbon"},
@@ -256,10 +258,6 @@ printf '%s\n' 'provider model context' \
 	if err := os.WriteFile(piBinary, []byte(piScript), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	ompBinary := filepath.Join(directory, "omp")
-	if err := os.WriteFile(ompBinary, []byte("#!/bin/sh\nprintf '%s\\n' 'omp test'\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
 	agyBinary := filepath.Join(directory, "agy")
 	agyScript := `#!/bin/sh
 if [ "$1" = "--version" ]; then printf '%s\n' 'agy test'; exit 0; fi
@@ -291,7 +289,7 @@ printf 'gemini-4-hydrogen-medium\tGemini 4 Hydrogen (Medium)\n'
 	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if !result.OK || len(result.Checks) != 9 {
+	if !result.OK || len(result.Checks) != 8 {
 		t.Fatalf("doctor = %#v", result)
 	}
 	for _, check := range result.Checks {
@@ -317,7 +315,8 @@ func TestMainCatalogJSON(t *testing.T) {
 		!slices.Contains(catalog, provider.CatalogEntry{Surface: "gemini", Alias: "neon", Model: "gemini-4-neon-medium"}) ||
 		!slices.Contains(catalog, provider.CatalogEntry{Surface: "gemini", Alias: "carbon", Model: "gemini-4-carbon-medium"}) ||
 		!slices.Contains(catalog, provider.CatalogEntry{Surface: "gemini", Alias: "hydrogen", Model: "gemini-4-hydrogen-medium"}) ||
-		!slices.Contains(catalog, provider.CatalogEntry{Surface: "codex", Alias: "sol", Model: "openai/gpt-6.1-sol"}) ||
+		!slices.Contains(catalog, provider.CatalogEntry{Surface: "codex", Alias: "sol", Model: "openai/gpt-6.2-sol"}) ||
+		!slices.Contains(catalog, provider.CatalogEntry{Surface: "bedrock", Alias: "fable", Model: "amazon-bedrock/global.anthropic.claude-fable-5-2"}) ||
 		!slices.Contains(catalog, provider.CatalogEntry{Surface: "codex", Alias: "luna", Model: "openai/gpt-6-luna"}) ||
 		!slices.Contains(catalog, provider.CatalogEntry{Surface: "openrouter", Alias: "deepseek", Model: "openrouter/deepseek/deepseek-v4.1-flash-1017"}) ||
 		!slices.Contains(catalog, provider.CatalogEntry{Surface: "openrouter", Alias: "glm-5.3-flash", Model: "openrouter/z-ai/glm-5.3-flash"}) {

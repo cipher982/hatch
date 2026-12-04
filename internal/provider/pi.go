@@ -2,40 +2,22 @@ package provider
 
 import "strings"
 
-func buildPiLikeInvocation(req Request, policy ReasoningPolicy) (Invocation, error) {
+func buildPiInvocation(req Request, policy ReasoningPolicy) (Invocation, error) {
 	if req.Model == "" {
 		return Invocation{}, invalidModelForBackend(req.Backend)
 	}
 
-	command := req.Backend
-	argv := []string{command}
 	// --no-extensions: Hatch loads its own copy of David's DCG guard extension
 	// with -e (writePiRuntimeFiles), and his other extensions are interactive-only.
-	if command == "pi" {
-		argv = append(argv,
-			"--print", "--mode", "json", "--no-session", "--approve",
-			"--no-extensions", "--no-prompt-templates", "--no-themes",
-		)
-	} else {
-		argv = append(argv,
-			"-p", "--mode", "json", "--no-session", "--no-title",
-			"--no-extensions",
-			"--auto-approve", "--approval-mode", "yolo",
-		)
-	}
 	// Pi has no --cwd flag; it works in the directory it is launched in, and the
 	// coordinator launches every run in the requested directory.
-	if req.CWD != "" && command == "omp" {
-		argv = append(argv, "--cwd", req.CWD)
+	argv := []string{
+		"pi", "--print", "--mode", "json", "--no-session", "--approve",
+		"--no-extensions", "--no-prompt-templates", "--no-themes",
+		"--model", req.Model,
 	}
-	argv = append(argv, "--model", req.Model)
 	if policy.Effort != "" && policy.Support != "unsupported" {
 		argv = append(argv, "--thinking", piThinkingLevel(policy.Effort))
-	}
-	// Oh My Pi exposes OpenAI's service tier as a flag; Pi gets it through the
-	// per-run models.json (PiModelsJSON).
-	if command == "omp" && RequestsPriorityTier(req.Model, policy.Effort) {
-		argv = append(argv, "--service-tier", openAIPriorityServiceTier)
 	}
 	argv = append(argv, PreparePrompt(req.Prompt))
 
@@ -43,7 +25,7 @@ func buildPiLikeInvocation(req Request, policy ReasoningPolicy) (Invocation, err
 		Argv:                  argv,
 		SetEnv:                map[string]string{},
 		StreamFormat:          "jsonl",
-		Adapter:               command,
+		Adapter:               "pi",
 		ReasoningPolicy:       policy,
 		TranscriptPersistence: TranscriptSuppressed,
 		UnsetEnv: []string{
@@ -51,7 +33,7 @@ func buildPiLikeInvocation(req Request, policy ReasoningPolicy) (Invocation, err
 			"OPENAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_API_KEY", "ANTHROPIC_API_KEY",
 			"ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_OAUTH_TOKEN", "ANTHROPIC_BASE_URL",
 			"GEMINI_API_KEY", "CODEX_API_KEY", "PI_CODING_AGENT_DIR",
-			"PI_CODING_AGENT_SESSION_DIR", "OMP_PROFILE",
+			"PI_CODING_AGENT_SESSION_DIR",
 		},
 	}
 	if strings.HasPrefix(req.Model, "openai/") && req.APIKey != "" {
@@ -67,9 +49,8 @@ func buildPiLikeInvocation(req Request, policy ReasoningPolicy) (Invocation, err
 		invocation.SetEnv["AWS_PROFILE"] = BedrockAWSProfile
 		invocation.SetEnv["AWS_REGION"] = BedrockAWSRegion
 	}
-	if command == "pi" {
-		invocation.PiModelsJSON = PiModelsJSON(req.Model, policy.Effort)
-	}
+	// Priority processing (OpenAI's service tier) also rides in models.json.
+	invocation.PiModelsJSON = PiModelsJSON(req.Model, policy.Effort)
 	return redactInvocation(invocation, len(invocation.Argv)-1), nil
 }
 

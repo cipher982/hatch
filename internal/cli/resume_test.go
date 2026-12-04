@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	runner "github.com/cipher982/hatch/internal/run"
 )
 
 type followUpResult struct {
@@ -124,5 +126,13 @@ func TestFlagsAreRejectedWhereTheBackendWouldIgnoreThem(t *testing.T) {
 		if code != 4 || !strings.Contains(result.Error, "only applies") {
 			t.Fatalf("%v: code=%d %#v", args, code, result)
 		}
+	}
+}
+
+func TestResumeMovesRetiredOMPRunsToPi(t *testing.T) {
+	request := Request{}
+	inheritFromPriorRun(&request, runner.PriorRun{Backend: "omp", Model: "amazon-bedrock/global.anthropic.claude-fable-5-2"})
+	if request.Backend != "pi" || request.Model != "amazon-bedrock/global.anthropic.claude-fable-5-2" {
+		t.Fatalf("resumed OMP run = %#v", request)
 	}
 }

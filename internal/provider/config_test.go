@@ -192,7 +192,7 @@ func TestBuildAdvancedBackendInvocations(t *testing.T) {
 		}
 	})
 
-	for _, backend := range []string{"pi", "omp"} {
+	for _, backend := range []string{"pi"} {
 		t.Run(backend+" uses explicit headless JSON mode", func(t *testing.T) {
 			got, err := Build(Request{Backend: backend, Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "secret"})
 			if err != nil {
@@ -211,34 +211,8 @@ func TestBuildAdvancedBackendInvocations(t *testing.T) {
 		})
 	}
 
-	t.Run("omp requests priority tier for luna xhigh", func(t *testing.T) {
-		got, err := Build(Request{Backend: "omp", Model: "openai/gpt-6-luna", Prompt: "p", APIKey: "secret", ReasoningEffort: "xhigh"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		wantTail := []string{"--thinking", "xhigh", "--service-tier", "priority", PreparePrompt("p")}
-		if !reflect.DeepEqual(got.Argv[len(got.Argv)-len(wantTail):], wantTail) {
-			t.Fatalf("omp luna xhigh argv = %#v", got.Argv)
-		}
-	})
-
-	t.Run("omp below xhigh and other omp models stay on the standard tier", func(t *testing.T) {
-		for _, request := range []Request{
-			{Backend: "omp", Model: "openai/gpt-6-luna", Prompt: "p", APIKey: "secret", ReasoningEffort: "high"},
-			{Backend: "omp", Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "secret", ReasoningEffort: "xhigh"},
-		} {
-			got, err := Build(request)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if strings.Contains(strings.Join(got.Argv, " "), "--service-tier") {
-				t.Fatalf("%s %s %s argv requests a service tier: %#v", request.Backend, request.Model, request.ReasoningEffort, got.Argv)
-			}
-		}
-	})
-
 	t.Run("bedrock surface runs Claude 5.5 on the Zeta AWS profile", func(t *testing.T) {
-		for _, backend := range []string{"pi", "omp"} {
+		for _, backend := range []string{"pi"} {
 			got, err := Build(Request{Backend: backend, Model: BedrockSurfaceModels["opus"], Prompt: "p"})
 			if err != nil {
 				t.Fatal(err)
@@ -357,15 +331,19 @@ func TestPiNoneEffortIsPiOff(t *testing.T) {
 	}
 }
 
-func TestPiHasNoCwdFlagButOmpDoes(t *testing.T) {
-	for backend, want := range map[string]bool{"pi": false, "omp": true} {
-		got, err := Build(Request{Backend: backend, Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "k", CWD: "/work"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if slices.Contains(got.Argv, "--cwd") != want {
-			t.Fatalf("%s --cwd present = %v, want %v: %#v", backend, !want, want, got.Argv)
-		}
+func TestPiHasNoCwdFlag(t *testing.T) {
+	got, err := Build(Request{Backend: "pi", Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "k", CWD: "/work"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(got.Argv, "--cwd") {
+		t.Fatalf("pi argv carries --cwd: %#v", got.Argv)
+	}
+}
+
+func TestOMPIsNotABackend(t *testing.T) {
+	if _, err := Build(Request{Backend: "omp", Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "k"}); err == nil {
+		t.Fatal("omp still builds an invocation")
 	}
 }
 
@@ -401,7 +379,6 @@ func TestEveryBackendDeclaresTranscriptPersistence(t *testing.T) {
 		{Request{Backend: "claude", Model: "claude-opus-5-5", Prompt: "p"}, TranscriptSuppressed, nil},
 		{Request{Backend: "codex", Model: "gpt-6.1-sol", Prompt: "p", APIKey: "k"}, TranscriptSuppressed, nil},
 		{Request{Backend: "pi", Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "k"}, TranscriptSuppressed, nil},
-		{Request{Backend: "omp", Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "k"}, TranscriptSuppressed, nil},
 		{Request{Backend: "cursor", Model: "grok-4.7-high", Prompt: "p"}, TranscriptProviderStore,
 			map[string]any{"type": "system", "subtype": "init", "session_id": "cursor-id"}},
 		{Request{Backend: "antigravity", Model: "gemini-4-neon-medium", Prompt: "p"}, TranscriptProviderStore,

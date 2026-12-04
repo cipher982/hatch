@@ -27,6 +27,22 @@ const openAIPriorityServiceTier = "priority"
 // the "provider/id" form Hatch passes to --model. Hatch declares them in the
 // per-run models.json so a stale Pi catalog never blocks a current alias.
 var piCatalogGaps = map[string]func() map[string]any{
+	"amazon-bedrock/global.anthropic.claude-fable-5-2": func() map[string]any {
+		// Pi 1.5.2's own definition: Fable thinks always (no "off").
+		return map[string]any{
+			"id": "global.anthropic.claude-fable-5-2", "name": "Claude Fable 5.2 (Global)",
+			"api": "bedrock-converse-stream", "reasoning": true, "input": []string{"text", "image"},
+			"contextWindow": 1000000, "maxTokens": 128000,
+			"compat":           map[string]any{"supportsStrictMode": true},
+			"thinkingLevelMap": map[string]any{"off": nil, "xhigh": "xhigh", "max": "max"},
+		}
+	},
+	"amazon-bedrock/global.openai.gpt-6.2-astra": func() map[string]any {
+		return piOpenAIModel("global.openai.gpt-6.2-astra", "GPT-6.2 Astra (Global)", "bedrock-converse-stream", false)
+	},
+	"amazon-bedrock/global.openai.gpt-6.2-sol": func() map[string]any {
+		return piOpenAIModel("global.openai.gpt-6.2-sol", "GPT-6.2 Sol (Global)", "bedrock-converse-stream", false)
+	},
 	"amazon-bedrock/global.openai.gpt-6.1-sol": func() map[string]any {
 		return piOpenAIModel("global.openai.gpt-6.1-sol", "GPT-6.1 Sol (Global)", "bedrock-converse-stream", false)
 	},
@@ -35,6 +51,12 @@ var piCatalogGaps = map[string]func() map[string]any{
 	},
 	"openai/gpt-6.1-sol": func() map[string]any {
 		return piOpenAIModel("gpt-6.1-sol", "GPT-6.1 Sol", "openai-responses", false)
+	},
+	"openai/gpt-6.2-astra": func() map[string]any {
+		return piOpenAIModel("gpt-6.2-astra", "GPT-6.2 Astra", "openai-responses", false)
+	},
+	"openai/gpt-6.2-sol": func() map[string]any {
+		return piOpenAIModel("gpt-6.2-sol", "GPT-6.2 Sol", "openai-responses", false)
 	},
 	"openai/gpt-6.1-terra": func() map[string]any {
 		return piOpenAIModel("gpt-6.1-terra", "GPT-6.1 Terra", "openai-responses", true)
@@ -66,8 +88,8 @@ var piCatalogGaps = map[string]func() map[string]any{
 	},
 }
 
-// piOpenAIModel declares a GPT-6.1 model. Terra and Luna accept "none"
-// reasoning; Astra and Sol reject it.
+// piOpenAIModel declares a GPT-6.x model. Terra and Luna accept "none"
+// reasoning; Astra and Sol (6, 6.1 and 6.2) reject it.
 func piOpenAIModel(id, name, api string, acceptsNone bool) map[string]any {
 	levels := map[string]any{"off": nil, "minimal": nil, "low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "max"}
 	if acceptsNone {

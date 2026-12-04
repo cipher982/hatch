@@ -9,11 +9,16 @@ import (
 
 // inheritFromPriorRun fills what a follow-up left unsaid from the run it
 // continues, so `hatch --resume <run-id> "task"` needs nothing else: the same
-// model and harness, reasoning effort and working directory. Naming a model,
-// harness, effort or --cwd overrides the inherited value.
+// model, reasoning effort and working directory. Naming a model, effort or
+// --cwd overrides the inherited value.
 func inheritFromPriorRun(request *Request, prior runner.PriorRun) {
 	if request.Backend == "" && request.Model == "" {
 		request.Backend, request.Model = prior.Backend, prior.Model
+		// Oh My Pi was retired as a harness; its runs continue on Pi, which
+		// takes the same provider/model ids.
+		if request.Backend == "omp" {
+			request.Backend = "pi"
+		}
 		if request.ReasoningEffort == "" {
 			request.ReasoningEffort = prior.Effort
 		}

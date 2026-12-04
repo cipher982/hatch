@@ -274,8 +274,7 @@ func TestCoordinatorStructuredProviders(t *testing.T) {
 	}{
 		{"claude", "claude", "haiku", "success_claude", "fake claude output", "claude-session-oracle"},
 		{"cursor", "cursor", "grok-4.7-high", "success_cursor", "fake cursor output", "cursor-session-oracle"},
-		{"pi", "pi", "openai/gpt-6-astra", "success_pi", "fake success_pi output", ""},
-		{"omp", "omp", "openai/gpt-6-astra", "success_omp", "fake success_omp output", ""},
+		{"pi", "pi", "openai/gpt-6.2-astra", "success_pi", "fake success_pi output", ""},
 		{"cursor-kimi", "cursor", "kimi-k3", "success_cursor_kimi", "fake cursor kimi output", "cursor-kimi-session-oracle"},
 	}
 	for _, test := range tests {
@@ -293,9 +292,6 @@ func TestCoordinatorStructuredProviders(t *testing.T) {
 			if test.backend == "pi" {
 				invocation.SetEnv["HATCH_TEST_SESSION"] = "pi-session-oracle"
 			}
-			if test.backend == "omp" {
-				invocation.SetEnv["HATCH_TEST_SESSION"] = "omp-session-oracle"
-			}
 			coordinator := NewCoordinator(NewStore(filepath.Join(t.TempDir(), "runs")))
 			result := coordinator.Execute(Request{
 				Surface: test.name, Provider: test.name, Model: test.model, Prompt: "oracle prompt",
@@ -308,7 +304,7 @@ func TestCoordinatorStructuredProviders(t *testing.T) {
 			if result.Run.Result.TerminalMarker != "observed" || result.Run.Capture.StdoutFile != "stdout.jsonl" {
 				t.Fatalf("structured evidence mismatch: %#v", result.Run)
 			}
-			if test.backend == "pi" || test.backend == "omp" {
+			if test.backend == "pi" {
 				if result.Run.ProviderState.Retention != "unavailable" || result.Run.ProviderState.Capabilities["state_isolation"] != "hatch_per_run" || result.Run.ProviderState.Capabilities["session_persistence"] != "disabled_ephemeral" {
 					t.Fatalf("%s state policy = %#v", test.backend, result.Run.ProviderState)
 				}

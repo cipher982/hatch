@@ -115,7 +115,7 @@ func applyDCG(invocation *provider.Invocation, backend string, ctx ExecutionCont
 		insert := index + 1
 		invocation.Argv = append(invocation.Argv[:insert], append([]string{"--settings", string(settings)}, invocation.Argv[insert:]...)...)
 		invocation.RedactedArgv = append(invocation.RedactedArgv[:insert], append([]string{"--settings", string(settings)}, invocation.RedactedArgv[insert:]...)...)
-	case "pi", "omp":
+	case "pi":
 		invocation.PiDCGRunner = runner
 	}
 	// Cursor and Antigravity run in David's real home and load his own guard

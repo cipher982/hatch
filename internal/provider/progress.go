@@ -49,7 +49,7 @@ func (p *ProgressParser) Observe(line []byte) []string {
 		if typeName == "result" && event["subtype"] == "success" && event["is_error"] != true {
 			return []string{completedMessage("Cursor", event["duration_ms"])}
 		}
-	case "pi", "omp":
+	case "pi":
 		label := p.Label
 		if label == "" {
 			label = defaultName(p.Adapter, "Agent")

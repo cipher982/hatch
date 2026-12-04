@@ -44,7 +44,7 @@
       "--no-prompt-templates",
       "--no-themes",
       "--model",
-      "openai/gpt-6-astra",
+      "openai/gpt-6.2-astra",
       "--thinking",
       "medium",
       "$PREPARED_PROMPT"

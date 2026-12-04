@@ -113,7 +113,7 @@ hatch opus "Review this diff"
 hatch neon "Review this branch"
 hatch carbon "Review this branch"
 hatch hydrogen "Review this branch"
-hatch astra --harness omp "Review this branch"
+hatch astra "Review this branch"
 hatch grok "Review this branch"
 hatch deepseek "Fix the failing tests"
 hatch glm-5.3-flash "Fix the failing tests"
@@ -124,7 +124,8 @@ The explicit provider forms remain valid when they make a call easier to read:
 ```bash
 hatch claude opus "Review this diff"
 hatch bedrock opus "Review this diff"
-hatch codex astra --harness omp "Review this branch"
+hatch bedrock fable "Review this diff"
+hatch codex astra "Review this branch"
 hatch gemini neon "Summarize this code"
 hatch cursor gemini-4-carbon "Summarize this code"
 hatch opencode-go deepseek "Fix the failing tests"
@@ -135,7 +136,7 @@ hatch openrouter glm-5.3-flash "Fix the failing tests"
 | Command | What it uses |
 | --- | --- |
 | `hatch claude <haiku\|sonnet\|opus\|fable\|fable-5.2>` | Local Claude Code CLI login (David's personal subscription) |
-| `hatch bedrock <opus\|sonnet\|astra\|sol\|terra\|luna>` | Claude 5.5 and OpenAI GPT-6/6.1 on Zeta's AWS Bedrock account via the selected harness |
+| `hatch bedrock <opus\|sonnet\|fable\|astra\|sol\|terra\|luna>` | Claude Opus/Sonnet 5.5, Fable 5.2 and OpenAI GPT-6.x on Zeta's AWS Bedrock account, run by Pi |
 | `hatch codex <astra\|sol\|terra\|luna>` | OpenAI coding models on the personal OpenAI account (ChatGPT/Codex subscription or API key); the Zeta route is `hatch bedrock` |
 | `hatch cursor <grok|kimi-k3|gemini-4-carbon>` | Local Cursor Agent CLI login (Zeta-account Cursor subscription) for Grok, Kimi, and Zeta Gemini work |
 | `hatch gemini <neon\|carbon\|hydrogen>` | Google Antigravity CLI (`agy`) with `gemini-4-{neon,carbon,hydrogen}-medium` on the personal Google AI Ultra subscription |
@@ -200,7 +201,7 @@ Each surface bills a different account:
 | Surface | Account | Surfaced models |
 | --- | --- | --- |
 | `claude` | Personal Claude Max subscription (Claude Code login) | haiku, sonnet, opus, fable, fable-5.2 |
-| `bedrock` | Zeta AWS Bedrock, SSO profile `zh-ml-mlengineer` | Claude Opus/Sonnet 5.5 and OpenAI GPT-6 Astra, GPT-6.1 Sol, GPT-6.1 Terra, GPT-6 Luna |
+| `bedrock` | Zeta AWS Bedrock, SSO profile `zh-ml-mlengineer` | Claude Opus/Sonnet 5.5, Claude Fable 5.2 (`fable`, explicit only) and OpenAI GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna |
 | `codex` | Personal OpenAI account (ChatGPT/Codex subscription, or an OpenAI API key) | astra, sol, terra, luna (plus `nano`, `mini`, `max`) |
 | `cursor` | Zeta-account Cursor subscription | grok, kimi-k3, gemini-4-carbon |
 | `gemini` | Personal Google AI Ultra subscription (Antigravity CLI) | neon, carbon, hydrogen |
@@ -216,42 +217,24 @@ hatch bedrock terra "Review this branch"  # same route, explicit
 hatch codex terra "Review this branch"  # personal OpenAI account instead
 ```
 
-`astra` targets GPT-6 Astra; `sol` targets `gpt-6.1-sol` (released 2026-09-29:
-near-Astra coding quality at one-fifth of Astra's price; it replaced
-`gpt-6-sol`, which Hatch no longer surfaces); `terra` targets `gpt-6.1-terra`
+`astra` targets `gpt-6.2-astra` and `sol` targets `gpt-6.2-sol` on both
+Bedrock and the personal account (GPT-6.2 exists only as Astra and Sol; checked
+2026-12-04 against the Zeta Bedrock inference profiles and the personal
+account's model list); `terra` targets `gpt-6.1-terra`
 (fast and efficient: visual reasoning, precise computer use, and writing); and
 `luna` targets `gpt-6-luna`. GPT-5.6 Sol, Terra, and Luna are no longer
 surfaced. Astra and Sol default to `medium` reasoning and support
 `low|medium|high|xhigh|max` (not `none`); Terra and Luna support all documented
 efforts, including `none` and `max`.
 
-### Select the coding harness
+### Which agent runtime runs the model
 
-Bedrock, Codex, OpenCode Go and OpenRouter surfaces default to Pi, but callers
-can choose the harness explicitly. Gemini is pinned to Antigravity and takes no
-harness override:
-
-```bash
-hatch codex astra --harness pi "Review this branch"
-hatch codex astra --harness omp "Review this branch"
-hatch bedrock sonnet --harness pi "Review this branch"
-hatch openrouter deepseek --harness omp "Fix the failing tests"
-```
-
-The common Codex tier shorthand is also accepted:
-
-```bash
-hatch astra --harness omp "Review this branch"
-```
-
-Here, `astra` identifies the OpenAI model and `omp` identifies the execution
-harness. The run manifest still records the inferred provider and effective
-harness separately.
-
-`--harness` is recorded in the effective backend field of the run manifest, so
-JSON callers can see which implementation actually ran. The equivalent raw
-forms are `--backend pi`, and `--backend omp` with an
-explicit `--model`.
+Callers name the surface (who pays) and the model; Hatch picks the runtime.
+Claude runs on Claude Code, Cursor on `cursor-agent`, Gemini on Antigravity
+(`agy`), and every Bedrock, Codex, OpenCode Go and OpenRouter model on Pi.
+There is no harness flag. Hatch writes a per-run `models.json` for any surfaced
+model newer than the installed Pi's catalog, so an old Pi never blocks a
+current alias. The run manifest's backend field records the runtime that ran.
 
 Every surfaced agent receives a bounded-run instruction: stay within the task,
 investigate proportionally, and return a concise answer rather than silently
@@ -311,8 +294,7 @@ Install and authenticate the relevant native CLI first:
 
 - `claude` for the Claude surface
 - `cursor-agent` for Cursor
-- `pi` for the Bedrock, Codex, OpenCode Go and OpenRouter surfaces (`omp` as an
-  alternative harness)
+- `pi` for the Bedrock, Codex, OpenCode Go and OpenRouter surfaces
 - `agy` for the Gemini surface (Google Antigravity CLI)
 - an `OPENAI_API_KEY` for Codex and Expert, or an `OPENROUTER_API_KEY` for
   OpenRouter; Cursor login or `CURSOR_API_KEY` for Cursor
@@ -370,8 +352,8 @@ hatch sonnet --resume <run-id> "Implement the fix"                    # differen
 
 The new run starts with the earlier task and answer as context, so it behaves
 the same on every provider; nothing depends on the provider keeping a session.
-Model, harness, reasoning effort and working directory are inherited unless
-named. A run on a Zeta surface (Bedrock,
+Model, reasoning effort and working directory are inherited unless
+named (a run from the retired Oh My Pi harness continues on Pi). A run on a Zeta surface (Bedrock,
 Cursor) cannot be continued on a personal one, or the reverse.
 
 ## What Hatch is not

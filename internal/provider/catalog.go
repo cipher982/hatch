@@ -50,8 +50,8 @@ var ModelRegistry = []ModelSpec{
 	// Codex: the personal OpenAI account (ChatGPT/Codex subscription or an OpenAI
 	// API key). Explicit-only (`hatch codex <alias>`): bare OpenAI aliases
 	// resolve to the Bedrock surface below, which is the Zeta route.
-	{Surface: "codex", Alias: "astra", Model: "openai/gpt-6-astra", Backend: "pi", NoShorthand: true},
-	{Surface: "codex", Alias: "sol", Model: "openai/gpt-6.1-sol", Backend: "pi", NoShorthand: true},
+	{Surface: "codex", Alias: "astra", Model: "openai/gpt-6.2-astra", Backend: "pi", NoShorthand: true},
+	{Surface: "codex", Alias: "sol", Model: "openai/gpt-6.2-sol", Backend: "pi", NoShorthand: true},
 	{Surface: "codex", Alias: "terra", Model: "openai/gpt-6.1-terra", Backend: "pi", NoShorthand: true},
 	{Surface: "codex", Alias: "luna", Model: "openai/gpt-6-luna", Backend: "pi", NoShorthand: true, PriorityEfforts: []string{"xhigh"}},
 	{Surface: "codex", Alias: "nano", Model: "openai/gpt-5.4-nano", Backend: "pi"},
@@ -65,13 +65,15 @@ var ModelRegistry = []ModelSpec{
 	{Surface: "claude", Alias: "fable", Model: "claude-fable-5-2", Backend: "claude", Deprecated: []string{"fable-5", "fable-5.1"}},
 	{Surface: "claude", Alias: "fable-5.2", Model: "claude-fable-5-2", Backend: "claude"},
 
-	// Bedrock: Zeta work. Runs on the employer AWS account through a coding
-	// harness and hosts both Anthropic Claude and OpenAI models. Bare OpenAI
-	// aliases resolve here; personal work uses the claude/gemini surfaces.
+	// Bedrock: Zeta work. Runs on the employer AWS account through Pi and hosts
+	// both Anthropic Claude and OpenAI models. Bare OpenAI aliases resolve here;
+	// personal work uses the claude/gemini surfaces. GPT-6.2 exists only as
+	// Astra and Sol, so terra and luna stay on 6.1 and 6.
 	{Surface: "bedrock", Alias: "opus", Model: "amazon-bedrock/global.anthropic.claude-opus-5-5", Backend: "pi", NoShorthand: true},
 	{Surface: "bedrock", Alias: "sonnet", Model: "amazon-bedrock/global.anthropic.claude-sonnet-5-5", Backend: "pi", NoShorthand: true},
-	{Surface: "bedrock", Alias: "astra", Model: "amazon-bedrock/global.openai.gpt-6-astra", Backend: "pi"},
-	{Surface: "bedrock", Alias: "sol", Model: "amazon-bedrock/global.openai.gpt-6.1-sol", Backend: "pi"},
+	{Surface: "bedrock", Alias: "fable", Model: "amazon-bedrock/global.anthropic.claude-fable-5-2", Backend: "pi", NoShorthand: true},
+	{Surface: "bedrock", Alias: "astra", Model: "amazon-bedrock/global.openai.gpt-6.2-astra", Backend: "pi"},
+	{Surface: "bedrock", Alias: "sol", Model: "amazon-bedrock/global.openai.gpt-6.2-sol", Backend: "pi"},
 	{Surface: "bedrock", Alias: "terra", Model: "amazon-bedrock/global.openai.gpt-6.1-terra", Backend: "pi"},
 	{Surface: "bedrock", Alias: "luna", Model: "amazon-bedrock/global.openai.gpt-6-luna", Backend: "pi"},
 

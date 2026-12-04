@@ -82,17 +82,11 @@ func MainContext(ctx context.Context, args []string, stdin io.Reader, stdout, st
 		prior = &loaded
 		inheritFromPriorRun(&request, loaded)
 	}
-	if request.Harness != "" {
-		if !oneOf(request.Backend, "pi", "omp") {
-			return renderConfigError(request.JSON || !stdoutTTY, stdout, stderr, fmt.Errorf("--harness can only select the coding harness for bedrock, codex, opencode-go, or openrouter surfaces"))
-		}
-		request.Backend = request.Harness
-	}
 	if request.Backend == "" {
 		return renderConfigError(request.JSON, stdout, stderr, fmt.Errorf("No default model is configured; choose an explicit provider"))
 	}
-	if !oneOf(request.Backend, "antigravity", "claude", "cursor", "codex", "pi", "omp") {
-		return renderConfigError(request.JSON, stdout, stderr, fmt.Errorf("invalid backend %q. Choose one of: antigravity, claude, cursor, codex, pi, omp", request.Backend))
+	if !oneOf(request.Backend, "antigravity", "claude", "cursor", "codex", "pi") {
+		return renderConfigError(request.JSON, stdout, stderr, fmt.Errorf("invalid backend %q. Choose one of: antigravity, claude, cursor, codex, pi", request.Backend))
 	}
 	if request.CWD != "" {
 		info, statErr := os.Stat(request.CWD)
@@ -304,7 +298,7 @@ func identity(backend, model string) (string, string) {
 			}
 		}
 		return "antigravity.raw", "google"
-	case "pi", "omp":
+	case "pi":
 		for alias, configured := range surfaces["bedrock"].models {
 			if configured == model {
 				return "bedrock." + alias, "bedrock"
@@ -343,7 +337,7 @@ func identity(backend, model string) (string, string) {
 
 const Help = `usage: hatch <model> [OPTIONS] "prompt"
        hatch claude <haiku|sonnet|opus|fable|fable-5.2> [OPTIONS] "prompt"
-       hatch bedrock <opus|sonnet|astra|sol|terra|luna> [OPTIONS] "prompt"
+       hatch bedrock <opus|sonnet|fable|astra|sol|terra|luna> [OPTIONS] "prompt"
        hatch codex <astra|sol|terra|luna> [OPTIONS] "prompt"
        hatch cursor <grok|kimi-k3|gemini-4-carbon> [OPTIONS] "prompt"
        hatch gemini <neon|carbon|hydrogen> [OPTIONS] "prompt"
@@ -354,14 +348,10 @@ const Help = `usage: hatch <model> [OPTIONS] "prompt"
 
 One headless CLI for Claude, Bedrock, Codex, Cursor, Gemini, OpenCode Go, OpenRouter, and expert calls
 
-Coding harness selection:
-  --harness pi           Use Pi (default for bedrock, codex, opencode-go, and openrouter)
-  --harness omp          Use Oh My Pi instead of Pi
-
 Model-first aliases (each surface bills a different account):
   Claude (personal Max subscription):   haiku, sonnet, opus, fable, fable-5.2
-  Bedrock (Zeta AWS, Claude + OpenAI):  opus, sonnet (Claude 5.5);
-                                        astra, sol, terra, luna (GPT-6 / GPT-6.1)
+  Bedrock (Zeta AWS, Claude + OpenAI):  opus, sonnet (Claude 5.5), fable (Fable 5.2);
+                                        astra, sol (GPT-6.2), terra (GPT-6.1), luna (GPT-6)
   Codex (personal OpenAI, explicit):    hatch codex <astra|sol|terra|luna>
   Cursor (Zeta Cursor subscription):    grok, kimi-k3, gemini-4-carbon
   Gemini (personal Google AI Ultra):    neon, carbon, hydrogen (Antigravity CLI: agy)
@@ -369,16 +359,19 @@ Model-first aliases (each surface bills a different account):
   OpenRouter (OpenRouter balance):      deepseek, glm-5.3-flash (explicit only)
 
   OpenAI models are served by Bedrock on the Zeta AWS account, so the bare
-  astra/sol/terra/luna aliases resolve to "hatch bedrock" (astra = GPT-6 Astra,
-  sol = GPT-6.1 Sol, terra = GPT-6.1 Terra, luna = GPT-6 Luna). Use
+  astra/sol/terra/luna aliases resolve to "hatch bedrock" (astra = GPT-6.2 Astra,
+  sol = GPT-6.2 Sol, terra = GPT-6.1 Terra, luna = GPT-6 Luna). Use
   "hatch codex <alias>" only for the personal OpenAI account. Bedrock's Claude
-  aliases stay explicit-only, so bare opus/sonnet remain the personal Claude route.
+  aliases stay explicit-only, so bare opus/sonnet/fable remain the personal
+  Claude route. The surface names the account that pays; Hatch picks the agent
+  runtime (Pi for bedrock, codex, opencode-go and openrouter).
 Start here:
   hatch opus "Review this diff"
   hatch neon "Review this branch"
   hatch carbon "Review this branch"
   hatch hydrogen "Review this branch"
-  hatch astra --harness omp "Review this branch"
+  hatch astra "Review this branch"
+  hatch bedrock fable "Review this branch"
   hatch terra "Review this branch"
   hatch grok "Review this branch"
   hatch deepseek "Fix the failing tests"
@@ -403,7 +396,6 @@ Common options:
   --caller-request ID  Group runs from one request (or HATCH_CALLER_REQUEST_ID)
   --max-output-bytes N  Inline answer preview, 256..32768 bytes (default: 8192)
   -t, --timeout SEC    Hard timeout (default: 1800)
-  --harness NAME       Select pi or omp for bedrock/codex/opencode-go/openrouter
   --reasoning-effort LEVEL  none|low|medium|high|xhigh|max
   -r, --resume RUN_ID  Continue an earlier Hatch run (see above)
   --json               Emit exactly one JSON document on stdout

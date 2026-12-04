@@ -42,7 +42,6 @@ func ParseCursorModelIDs(output string) map[string]struct{} {
 func Run(options Options) []Check {
 	return []Check{
 		checkHarness("harness.pi", "pi"),
-		checkHarness("harness.omp", "omp"),
 		checkHarness("harness.agy", "agy"),
 		checkCursorModel(options.Cursor),
 		checkPiModels("bedrock.catalog", modelValues(provider.BedrockSurfaceModels)),

@@ -43,7 +43,7 @@ func Interpret(adapter string, stdout, stderr []byte) Interpretation {
 	case "antigravity":
 		result.Retention = "provider_owned"
 		result.Capabilities["identify"] = "supported"
-	case "pi", "omp":
+	case "pi":
 		result.Capabilities["identify"] = "supported"
 	}
 	var textChunks, finalChunks []string
@@ -103,7 +103,7 @@ func Interpret(adapter string, stdout, stderr []byte) Interpretation {
 					finalChunks = []string{value}
 				}
 			}
-		case "pi", "omp":
+		case "pi":
 			if typeName == "message_update" {
 				if delta := piLikeTextDelta(event); delta != "" {
 					textChunks = append(textChunks, delta)
@@ -251,7 +251,7 @@ func NativeSessionID(adapter string, event map[string]any) string {
 		if typeName == "system" && event["subtype"] == "init" {
 			key = "session_id"
 		}
-	case "pi", "omp":
+	case "pi":
 		if typeName == "session" {
 			key = "id"
 		}

@@ -1,6 +1,9 @@
 package cli
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseSurfacedCommands(t *testing.T) {
 	tests := []struct {
@@ -19,8 +22,8 @@ func TestParseSurfacedCommands(t *testing.T) {
 		{[]string{"gemini", "neon", "--json", "-"}, "antigravity", "gemini-4-neon-medium"},
 		{[]string{"gemini", "carbon", "--json", "-"}, "antigravity", "gemini-4-carbon-medium"},
 		{[]string{"gemini", "hydrogen", "--json", "-"}, "antigravity", "gemini-4-hydrogen-medium"},
-		{[]string{"codex", "astra", "--json", "-"}, "pi", "openai/gpt-6-astra"},
-		{[]string{"codex", "sol", "--json", "-"}, "pi", "openai/gpt-6.1-sol"},
+		{[]string{"codex", "astra", "--json", "-"}, "pi", "openai/gpt-6.2-astra"},
+		{[]string{"codex", "sol", "--json", "-"}, "pi", "openai/gpt-6.2-sol"},
 		{[]string{"codex", "terra", "--json", "-"}, "pi", "openai/gpt-6.1-terra"},
 		{[]string{"codex", "luna", "--json", "-"}, "pi", "openai/gpt-6-luna"},
 		{[]string{"openrouter", "deepseek", "--json", "-"}, "pi", "openrouter/deepseek/deepseek-v4.1-flash-1017"},
@@ -57,22 +60,38 @@ func TestParseExplicitJSONIsAutomationEvenWithTTY(t *testing.T) {
 	}
 }
 
-func TestParseExplicitHarness(t *testing.T) {
-	got, err := Parse([]string{"codex", "astra", "--harness", "omp", "--json", "prompt"}, true)
+func TestParseRejectsRemovedHarnessFlag(t *testing.T) {
+	for _, args := range [][]string{
+		{"bedrock", "fable", "--harness", "omp", "prompt"},
+		{"codex", "astra", "--harness=pi", "prompt"},
+	} {
+		if _, err := Parse(args, true); err == nil || !strings.Contains(err.Error(), "--harness was removed") {
+			t.Fatalf("Parse(%v) err = %v", args, err)
+		}
+	}
+}
+
+func TestParseBedrockFable(t *testing.T) {
+	got, err := Parse([]string{"bedrock", "fable", "prompt"}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Backend != "pi" || got.Harness != "omp" || got.Model != "openai/gpt-6-astra" {
-		t.Fatalf("parsed harness = %#v", got)
+	if got.Backend != "pi" || got.Model != "amazon-bedrock/global.anthropic.claude-fable-5-2" {
+		t.Fatalf("parsed bedrock fable = %#v", got)
+	}
+	// Bare fable stays on the personal Claude surface.
+	got, err = Parse([]string{"fable", "prompt"}, true)
+	if err != nil || got.Backend != "claude" || got.Model != "claude-fable-5-2" {
+		t.Fatalf("parsed bare fable = %#v, %v", got, err)
 	}
 }
 
 func TestParseCodexTierShorthand(t *testing.T) {
-	got, err := Parse([]string{"astra", "--harness", "omp", "--json", "prompt"}, true)
+	got, err := Parse([]string{"astra", "--json", "prompt"}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Backend != "pi" || got.Harness != "omp" || got.Model != "amazon-bedrock/global.openai.gpt-6-astra" || len(got.PromptArgs) != 1 || got.PromptArgs[0] != "prompt" {
+	if got.Backend != "pi" || got.Model != "amazon-bedrock/global.openai.gpt-6.2-astra" || len(got.PromptArgs) != 1 || got.PromptArgs[0] != "prompt" {
 		t.Fatalf("parsed shorthand = %#v", got)
 	}
 }
@@ -85,8 +104,8 @@ func TestParseModelFirstShorthands(t *testing.T) {
 		{"sonnet", "claude", "claude-sonnet-5-5"},
 		{"fable", "claude", "claude-fable-5-2"},
 		{"fable-5.2", "claude", "claude-fable-5-2"},
-		{"astra", "pi", "amazon-bedrock/global.openai.gpt-6-astra"},
-		{"sol", "pi", "amazon-bedrock/global.openai.gpt-6.1-sol"},
+		{"astra", "pi", "amazon-bedrock/global.openai.gpt-6.2-astra"},
+		{"sol", "pi", "amazon-bedrock/global.openai.gpt-6.2-sol"},
 		{"terra", "pi", "amazon-bedrock/global.openai.gpt-6.1-terra"},
 		{"luna", "pi", "amazon-bedrock/global.openai.gpt-6-luna"},
 		{"grok", "cursor", "grok-4.7-high"},
@@ -119,7 +138,7 @@ func TestNormalizeSurfaceCompatibility(t *testing.T) {
 		{"explicit backend equals wins", []string{"--backend=codex", "claude", "review"}, []string{"--backend=codex", "claude", "review"}},
 		{"explicit model wins", []string{"codex", "--model", "openai/gpt-5.4", "review"}, []string{"--backend", "pi", "--model", "openai/gpt-5.4", "review"}},
 		{"explicit model equals routes", []string{"--model=openai/gpt-5.4", "review"}, []string{"--backend", "pi", "--model=openai/gpt-5.4", "review"}},
-		{"model shorthand", []string{"astra", "review"}, []string{"--backend", "pi", "--model", "amazon-bedrock/global.openai.gpt-6-astra", "review"}},
+		{"model shorthand", []string{"astra", "review"}, []string{"--backend", "pi", "--model", "amazon-bedrock/global.openai.gpt-6.2-astra", "review"}},
 		{"cursor raw override", []string{"cursor", "grok", "--model", "cursor-grok-4.5-low", "review"}, []string{"--backend", "cursor", "--model", "cursor-grok-4.5-low", "review"}},
 		{"option value provider", []string{"--cwd", "claude", "review"}, []string{"--cwd", "claude", "review"}},
 		{"option equals provider", []string{"--cwd=claude", "review"}, []string{"--cwd=claude", "review"}},
