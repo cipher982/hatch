@@ -71,8 +71,10 @@ func TestMainRawCodexVerticalSlice(t *testing.T) {
 func TestMainRunsSurfacedModelsOnPi(t *testing.T) {
 	root := t.TempDir()
 	fake := buildTestProviderForCLI(t, root)
-	if err := os.Symlink(fake, filepath.Join(root, "pi")); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"pi", "omp"} {
+		if err := os.Symlink(fake, filepath.Join(root, name)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := os.WriteFile(filepath.Join(root, "aws"), []byte("#!/bin/sh\nprintf '{\"Account\":\"123\"}\\n'\n"), 0o700); err != nil {
 		t.Fatal(err)
@@ -104,14 +106,14 @@ func TestMainRunsSurfacedModelsOnPi(t *testing.T) {
 		t.Fatalf("unexpected Pi result: %#v", result)
 	}
 	for _, test := range []struct {
-		args           []string
-		surface, model string
+		args                    []string
+		surface, model, backend string
 	}{
-		{[]string{"sol", "--json", "prompt"}, "bedrock.sol", "amazon-bedrock/global.openai.gpt-6.2-sol"},
-		{[]string{"terra", "--json", "prompt"}, "bedrock.terra", "amazon-bedrock/global.openai.gpt-6.1-terra"},
-		{[]string{"luna", "--json", "prompt"}, "bedrock.luna", "amazon-bedrock/global.openai.gpt-6-luna"},
-		{[]string{"bedrock", "fable", "--json", "prompt"}, "bedrock.fable", "amazon-bedrock/global.anthropic.claude-fable-5-2"},
-		{[]string{"codex", "sol", "--json", "prompt"}, "codex.sol", "openai/gpt-6.2-sol"},
+		{[]string{"sol", "--json", "prompt"}, "bedrock.sol", "amazon-bedrock/global.openai.gpt-6.2-sol", "pi"},
+		{[]string{"terra", "--json", "prompt"}, "bedrock.terra", "amazon-bedrock/global.openai.gpt-6.1-terra", "pi"},
+		{[]string{"luna", "--json", "prompt"}, "bedrock.luna", "amazon-bedrock/global.openai.gpt-6-luna", "pi"},
+		{[]string{"bedrock", "fable", "--json", "prompt"}, "bedrock.fable", "amazon-bedrock/global.anthropic.claude-fable-5-2", "omp"},
+		{[]string{"codex", "sol", "--json", "prompt"}, "codex.sol", "openai/gpt-6.2-sol", "pi"},
 	} {
 		stdout.Reset()
 		stderr.Reset()
@@ -121,7 +123,7 @@ func TestMainRunsSurfacedModelsOnPi(t *testing.T) {
 		if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
 			t.Fatal(err)
 		}
-		if !result.OK || result.Run.Surface != test.surface || result.Run.Backend != "pi" || result.Run.Model != test.model {
+		if !result.OK || result.Run.Surface != test.surface || result.Run.Backend != test.backend || result.Run.Model != test.model {
 			t.Fatalf("unexpected GPT-6 result for %v: %#v", test.args, result)
 		}
 	}
@@ -258,6 +260,10 @@ printf '%s\n' 'provider model context' \
 	if err := os.WriteFile(piBinary, []byte(piScript), 0o700); err != nil {
 		t.Fatal(err)
 	}
+	ompBinary := filepath.Join(directory, "omp")
+	if err := os.WriteFile(ompBinary, []byte("#!/bin/sh\nprintf '%s\\n' 'omp test'\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	agyBinary := filepath.Join(directory, "agy")
 	agyScript := `#!/bin/sh
 if [ "$1" = "--version" ]; then printf '%s\n' 'agy test'; exit 0; fi
@@ -289,7 +295,7 @@ printf 'gemini-4-hydrogen-medium\tGemini 4 Hydrogen (Medium)\n'
 	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if !result.OK || len(result.Checks) != 8 {
+	if !result.OK || len(result.Checks) != 9 {
 		t.Fatalf("doctor = %#v", result)
 	}
 	for _, check := range result.Checks {

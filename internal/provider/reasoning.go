@@ -80,7 +80,7 @@ func ResolveReasoning(backend, model, requested string) (ReasoningPolicy, error)
 		return resolveNativeReasoning("Codex", requested, model)
 	case "expert":
 		return resolveNativeReasoning("Expert", requested, model)
-	case "pi":
+	case "pi", "omp":
 		return resolvePiReasoning(backend, model, requested)
 	case "cursor":
 		if requested != "" {

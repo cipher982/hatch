@@ -136,7 +136,7 @@ hatch openrouter glm-5.3-flash "Fix the failing tests"
 | Command | What it uses |
 | --- | --- |
 | `hatch claude <haiku\|sonnet\|opus\|fable\|fable-5.2>` | Local Claude Code CLI login (David's personal subscription) |
-| `hatch bedrock <opus\|sonnet\|fable\|astra\|sol\|terra\|luna>` | Claude Opus/Sonnet 5.5, Fable 5.2 and OpenAI GPT-6.x on Zeta's AWS Bedrock account, run by Pi |
+| `hatch bedrock <opus\|sonnet\|fable\|astra\|sol\|terra\|luna>` | Claude Opus/Sonnet 5.5, Fable 5.2 and OpenAI GPT-6.x on Zeta's AWS Bedrock account, run by Pi (Fable by Oh My Pi) |
 | `hatch codex <astra\|sol\|terra\|luna>` | OpenAI coding models on the personal OpenAI account (ChatGPT/Codex subscription or API key); the Zeta route is `hatch bedrock` |
 | `hatch cursor <grok|kimi-k3|gemini-4-carbon>` | Local Cursor Agent CLI login (Zeta-account Cursor subscription) for Grok, Kimi, and Zeta Gemini work |
 | `hatch gemini <neon\|carbon\|hydrogen>` | Google Antigravity CLI (`agy`) with `gemini-4-{neon,carbon,hydrogen}-medium` on the personal Google AI Ultra subscription |
@@ -231,8 +231,9 @@ efforts, including `none` and `max`.
 
 Callers name the surface (who pays) and the model; Hatch picks the runtime.
 Claude runs on Claude Code, Cursor on `cursor-agent`, Gemini on Antigravity
-(`agy`), and every Bedrock, Codex, OpenCode Go and OpenRouter model on Pi.
-There is no harness flag. Hatch writes a per-run `models.json` for any surfaced
+(`agy`), and every Bedrock, Codex, OpenCode Go and OpenRouter model on Pi,
+except `bedrock fable`, which runs on Oh My Pi because Pi's Bedrock requests
+for Fable 5.x are refused on Zeta's account. There is no harness flag. Hatch writes a per-run `models.json` for any surfaced
 model newer than the installed Pi's catalog, so an old Pi never blocks a
 current alias. The run manifest's backend field records the runtime that ran.
 
@@ -294,7 +295,8 @@ Install and authenticate the relevant native CLI first:
 
 - `claude` for the Claude surface
 - `cursor-agent` for Cursor
-- `pi` for the Bedrock, Codex, OpenCode Go and OpenRouter surfaces
+- `pi` for the Bedrock, Codex, OpenCode Go and OpenRouter surfaces, and `omp`
+  for `hatch bedrock fable`
 - `agy` for the Gemini surface (Google Antigravity CLI)
 - an `OPENAI_API_KEY` for Codex and Expert, or an `OPENROUTER_API_KEY` for
   OpenRouter; Cursor login or `CURSOR_API_KEY` for Cursor
@@ -353,7 +355,7 @@ hatch sonnet --resume <run-id> "Implement the fix"                    # differen
 The new run starts with the earlier task and answer as context, so it behaves
 the same on every provider; nothing depends on the provider keeping a session.
 Model, reasoning effort and working directory are inherited unless
-named (a run from the retired Oh My Pi harness continues on Pi). A run on a Zeta surface (Bedrock,
+named. A run on a Zeta surface (Bedrock,
 Cursor) cannot be continued on a personal one, or the reverse.
 
 ## What Hatch is not

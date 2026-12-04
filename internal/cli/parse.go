@@ -71,7 +71,7 @@ func Parse(args []string, stdoutTTY bool) (Request, error) {
 		}
 		name, inlineValue, hasInlineValue := splitLongFlag(arg)
 		if name == "--harness" {
-			return req, fmt.Errorf("--harness was removed: every Bedrock, Codex, OpenCode Go and OpenRouter model runs on Pi, so name only the surface and model (hatch bedrock fable)")
+			return req, fmt.Errorf("--harness was removed: Hatch picks the runtime for each model, so name only the surface and model (hatch bedrock fable)")
 		}
 		if hasInlineValue && !flagsWithValue[name] {
 			return req, fmt.Errorf("unrecognized argument: %s", arg)
@@ -196,7 +196,7 @@ func normalizeSurface(args []string) ([]string, error) {
 	}
 	after = after[1:]
 	result := append([]string(nil), before...)
-	result = append(result, "--backend", surface.backend)
+	result = append(result, "--backend", provider.AliasBackend(surfaceName, alias))
 	if !hasExplicitModel {
 		result = append(result, "--model", model)
 	}

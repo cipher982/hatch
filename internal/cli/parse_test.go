@@ -76,7 +76,7 @@ func TestParseBedrockFable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Backend != "pi" || got.Model != "amazon-bedrock/global.anthropic.claude-fable-5-2" {
+	if got.Backend != "omp" || got.Model != "amazon-bedrock/global.anthropic.claude-fable-5-2" {
 		t.Fatalf("parsed bedrock fable = %#v", got)
 	}
 	// Bare fable stays on the personal Claude surface.

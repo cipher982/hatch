@@ -71,7 +71,10 @@ var ModelRegistry = []ModelSpec{
 	// Astra and Sol, so terra and luna stay on 6.1 and 6.
 	{Surface: "bedrock", Alias: "opus", Model: "amazon-bedrock/global.anthropic.claude-opus-5-5", Backend: "pi", NoShorthand: true},
 	{Surface: "bedrock", Alias: "sonnet", Model: "amazon-bedrock/global.anthropic.claude-sonnet-5-5", Backend: "pi", NoShorthand: true},
-	{Surface: "bedrock", Alias: "fable", Model: "amazon-bedrock/global.anthropic.claude-fable-5-2", Backend: "pi", NoShorthand: true},
+	// Fable runs on Oh My Pi: Pi (0.85.1 and 1.8.0) gets "data retention mode
+	// 'default' is not available for this model" from Zeta's account for every
+	// Fable 5.x request, while OMP's identical model id succeeds (2026-12-04).
+	{Surface: "bedrock", Alias: "fable", Model: "amazon-bedrock/global.anthropic.claude-fable-5-2", Backend: "omp", NoShorthand: true},
 	{Surface: "bedrock", Alias: "astra", Model: "amazon-bedrock/global.openai.gpt-6.2-astra", Backend: "pi"},
 	{Surface: "bedrock", Alias: "sol", Model: "amazon-bedrock/global.openai.gpt-6.2-sol", Backend: "pi"},
 	{Surface: "bedrock", Alias: "terra", Model: "amazon-bedrock/global.openai.gpt-6.1-terra", Backend: "pi"},
@@ -142,6 +145,7 @@ var (
 	shorthandMap       = map[string]string{}
 	deprecatedAliasMap = map[string]string{}
 	surfaceBackendMap  = map[string]string{}
+	aliasBackendMap    = map[string]string{}
 	surfacedPairMap    = map[string]bool{}
 	routingPolicyMap   = map[string]*RoutingPolicy{}
 	priorityEffortMap  = map[string]map[string]bool{}
@@ -174,7 +178,13 @@ func init() {
 			shorthandMap[dep] = spec.Surface
 			deprecatedAliasMap[dep] = spec.Surface
 		}
-		surfaceBackendMap[spec.Surface] = spec.Backend
+		if _, seen := surfaceBackendMap[spec.Surface]; !seen {
+			surfaceBackendMap[spec.Surface] = spec.Backend
+		}
+		aliasBackendMap[spec.Surface+"."+spec.Alias] = spec.Backend
+		for _, dep := range spec.Deprecated {
+			aliasBackendMap[spec.Surface+"."+dep] = spec.Backend
+		}
 		surfacedPairMap[spec.Surface+"."+spec.Alias] = true
 
 		if spec.Routing != nil {
@@ -234,6 +244,16 @@ func IsSurfacedModel(surface, alias string) bool {
 
 // SurfaceBackend returns the default backend harness for a surfaced provider name.
 func SurfaceBackend(surface string) string {
+	return surfaceBackendMap[surface]
+}
+
+// AliasBackend returns the backend that runs one surfaced alias. Callers never
+// choose it: most aliases on a surface share its default, and an alias whose
+// model only works on another runtime (bedrock fable) names its own.
+func AliasBackend(surface, alias string) string {
+	if backend := aliasBackendMap[surface+"."+alias]; backend != "" {
+		return backend
+	}
 	return surfaceBackendMap[surface]
 }
 

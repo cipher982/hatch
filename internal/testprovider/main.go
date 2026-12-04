@@ -95,7 +95,7 @@ func main() {
 				"error": "invalid model selection",
 			},
 		})
-	case "success_pi":
+	case "success_pi", "success_omp":
 		emitJSON(map[string]any{"type": "session", "id": os.Getenv("HATCH_TEST_SESSION")})
 		emitJSON(map[string]any{
 			"type":    "message_end",

@@ -14,11 +14,6 @@ import (
 func inheritFromPriorRun(request *Request, prior runner.PriorRun) {
 	if request.Backend == "" && request.Model == "" {
 		request.Backend, request.Model = prior.Backend, prior.Model
-		// Oh My Pi was retired as a harness; its runs continue on Pi, which
-		// takes the same provider/model ids.
-		if request.Backend == "omp" {
-			request.Backend = "pi"
-		}
 		if request.ReasoningEffort == "" {
 			request.ReasoningEffort = prior.Effort
 		}

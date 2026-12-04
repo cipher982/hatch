@@ -27,13 +27,13 @@ func TestProgressParserDeduplicatesToolsAndReportsLifecycle(t *testing.T) {
 			want: []string{"[hatch] Cursor shell: go test ./..."},
 		},
 		{
-			name: "pi", adapter: "pi", label: "OpenRouter",
+			name: "omp", adapter: "omp", label: "OpenRouter",
 			lines: []string{
-				`{"type":"session","id":"pi_123456789"}`,
+				`{"type":"session","id":"omp_123456789"}`,
 				`{"type":"tool_execution_start","toolCallId":"call-1","toolName":"bash","args":{"command":"go test ./..."}}`,
 				`{"type":"agent_end","isTerminal":true}`,
 			},
-			want: []string{"[hatch] OpenRouter started (session pi_12345)", "[hatch] bash: go test ./...", "[hatch] OpenRouter completed"},
+			want: []string{"[hatch] OpenRouter started (session omp_1234)", "[hatch] bash: go test ./...", "[hatch] OpenRouter completed"},
 		},
 		{
 			name: "antigravity", adapter: "antigravity", label: "Gemini",

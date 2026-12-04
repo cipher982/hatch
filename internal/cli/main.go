@@ -85,8 +85,8 @@ func MainContext(ctx context.Context, args []string, stdin io.Reader, stdout, st
 	if request.Backend == "" {
 		return renderConfigError(request.JSON, stdout, stderr, fmt.Errorf("No default model is configured; choose an explicit provider"))
 	}
-	if !oneOf(request.Backend, "antigravity", "claude", "cursor", "codex", "pi") {
-		return renderConfigError(request.JSON, stdout, stderr, fmt.Errorf("invalid backend %q. Choose one of: antigravity, claude, cursor, codex, pi", request.Backend))
+	if !oneOf(request.Backend, "antigravity", "claude", "cursor", "codex", "pi", "omp") {
+		return renderConfigError(request.JSON, stdout, stderr, fmt.Errorf("invalid backend %q. Choose one of: antigravity, claude, cursor, codex, pi, omp", request.Backend))
 	}
 	if request.CWD != "" {
 		info, statErr := os.Stat(request.CWD)
@@ -298,7 +298,7 @@ func identity(backend, model string) (string, string) {
 			}
 		}
 		return "antigravity.raw", "google"
-	case "pi":
+	case "pi", "omp":
 		for alias, configured := range surfaces["bedrock"].models {
 			if configured == model {
 				return "bedrock." + alias, "bedrock"
@@ -364,7 +364,7 @@ Model-first aliases (each surface bills a different account):
   "hatch codex <alias>" only for the personal OpenAI account. Bedrock's Claude
   aliases stay explicit-only, so bare opus/sonnet/fable remain the personal
   Claude route. The surface names the account that pays; Hatch picks the agent
-  runtime (Pi for bedrock, codex, opencode-go and openrouter).
+  runtime per model, so there is no harness flag.
 Start here:
   hatch opus "Review this diff"
   hatch neon "Review this branch"

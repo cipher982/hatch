@@ -126,8 +126,8 @@ func buildInvocation(req Request, policy ReasoningPolicy) (Invocation, error) {
 			invocation.SetEnv["CURSOR_API_KEY"] = req.APIKey
 		}
 		return invocation, nil
-	case "pi":
-		return buildPiInvocation(req, policy)
+	case "pi", "omp":
+		return buildPiLikeInvocation(req, policy)
 	case "codex":
 		if req.APIKey == "" {
 			return Invocation{}, fmt.Errorf("OPENAI_API_KEY not set and no api_key provided")
