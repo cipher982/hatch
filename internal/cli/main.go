@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -181,6 +182,58 @@ func MainContext(ctx context.Context, args []string, stdin io.Reader, stdout, st
 	return renderResult(result, request.MaxOutputBytes, request.JSON, stdout, stderr)
 }
 
+// cursorRejects asks Cursor whether it refuses a model ID. The request is a
+// normal Hatch run: Cursor keeps a transcript of every request, and only a run
+// is labelled for Longhouse and listed in the run ledger.
+func cursorRejects(apiKey string) func(string) bool {
+	return func(model string) bool {
+		root, err := runner.DefaultRoot()
+		if err != nil {
+			return false
+		}
+		const prompt = "Reply exactly: ok"
+		invocation, err := provider.Build(provider.Request{Backend: "cursor", Model: model, Prompt: prompt, APIKey: apiKey})
+		if err != nil {
+			return false
+		}
+		if err := applyHostContext(&invocation, "cursor", DetectContext()); err != nil {
+			return false
+		}
+		provenance, err := runner.ResolveProvenance("", "")
+		if err != nil {
+			return false
+		}
+		credentialNames := []string{}
+		if apiKey != "" {
+			credentialNames = append(credentialNames, "CURSOR_API_KEY")
+		}
+		surface, providerName := identity("cursor", model)
+		result := runner.NewCoordinator(runner.NewStore(root)).Execute(runner.Request{
+			Context: context.Background(), Surface: surface, Backend: "cursor", Provider: providerName, Model: model,
+			Title: "hatch doctor: does Cursor accept " + model, Provenance: provenance, Prompt: prompt,
+			Timeout: 60 * time.Second, Invocation: invocation, CredentialNames: credentialNames, Automation: true,
+		})
+		return resultMentions(result, "Cannot use this model")
+	}
+}
+
+// resultMentions reports whether a run's error, stderr or raw stdout contains
+// text. A provider's plain-text refusal never reaches the parsed output.
+func resultMentions(result runner.PublicResult, text string) bool {
+	for _, value := range []*string{result.Error, result.Stderr} {
+		if value != nil && strings.Contains(*value, text) {
+			return true
+		}
+	}
+	if result.ArtifactPath != nil && result.Run != nil {
+		data, err := os.ReadFile(filepath.Join(*result.ArtifactPath, result.Run.Capture.StdoutFile))
+		if err == nil && strings.Contains(string(data), text) {
+			return true
+		}
+	}
+	return false
+}
+
 func progressLabel(surface string) string {
 	switch {
 	case strings.HasPrefix(surface, "claude."):
@@ -215,7 +268,8 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	}
 	cursor, cursorErr := resolveCredential("", "CURSOR_API_KEY")
 	checks := doctor.Run(doctor.Options{
-		Cursor: doctor.Credential{Value: cursor, ResolutionError: cursorErr},
+		Cursor:        doctor.Credential{Value: cursor, ResolutionError: cursorErr},
+		CursorRejects: cursorRejects(cursor),
 	})
 	ok := true
 	for _, check := range checks {

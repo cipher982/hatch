@@ -100,7 +100,9 @@ For Claude, Hatch picks the session id itself (`--session-id`,
 the others, on the first stream line that names the session. It writes it
 again at exit. Longhouse then records the run hidden from the timeline, under
 its caller, and the `longhouse-child-run-leaks` Sauron job pages if one shows.
-Every run is labelled, including ones started from a terminal. A backend that
+Every run is labelled, including ones started from a terminal, and `hatch
+doctor`'s Cursor model probe is a normal run too (`cli.cursorRejects`): Hatch
+never starts a provider conversation outside the coordinator. A backend that
 keeps a store transcript must name its session id on the stream
 (`provider.NativeSessionID`); `TestEveryBackendDeclaresTranscriptPersistence`
 enforces it.

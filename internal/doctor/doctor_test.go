@@ -87,7 +87,7 @@ func TestCheckCursorModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", directory)
-	check := checkCursorModel(Credential{})
+	check := checkCursorModel(Credential{}, nil)
 	if !check.OK || check.Name != "cursor.catalog" || check.Detail != "3 configured models are available" {
 		t.Fatalf("check = %#v", check)
 	}
@@ -95,7 +95,7 @@ func TestCheckCursorModel(t *testing.T) {
 
 func TestCheckCursorModelMissing(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
-	check := checkCursorModel(Credential{})
+	check := checkCursorModel(Credential{}, nil)
 	if check.OK || !strings.Contains(check.Detail, "not installed") {
 		t.Fatalf("check = %#v", check)
 	}
@@ -150,29 +150,32 @@ printf 'gemini-4-argon-medium\tGemini 4 Argon (Medium)\n'
 	}
 }
 
+// An unlisted alias is asked about through the injected probe, never by the
+// doctor starting cursor-agent on a request itself.
 func TestCheckCursorModelProbesUnlistedAliases(t *testing.T) {
 	directory := t.TempDir()
 	script := `#!/bin/sh
 if [ "$1" = "models" ]; then printf '%s\n' 'grok-4.7-high - Grok' 'gemini-4-carbon-medium - Gemini 4 Carbon Medium'; exit 0; fi
-while [ "$1" != "--model" ]; do shift; done
-case "$2" in
-  kimi-k3) echo "ActionRequiredError: You've reached your monthly usage limit"; exit 1 ;;
-  *) echo "Cannot use this model: $2. Available models: auto"; exit 1 ;;
-esac
+echo "doctor sent cursor-agent a request: $*" >&2; exit 1
 `
 	if err := os.WriteFile(filepath.Join(directory, "cursor-agent"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", directory)
-	check := checkCursorModel(Credential{})
-	if !check.OK || !strings.Contains(check.Detail, "1 accepted by Cursor but not listed") {
-		t.Fatalf("unlisted-but-valid alias must pass: %#v", check)
+	asked := []string{}
+	rejects := func(model string) bool {
+		asked = append(asked, model)
+		return model == "retired-model"
+	}
+	check := checkCursorModel(Credential{}, rejects)
+	if !check.OK || !strings.Contains(check.Detail, "1 accepted by Cursor but not listed") || len(asked) != 1 {
+		t.Fatalf("unlisted-but-valid alias must pass: %#v asked=%v", check, asked)
 	}
 
 	original := provider.CursorSurfaceModels["kimi-k3"]
 	provider.CursorSurfaceModels["kimi-k3"] = "retired-model"
 	defer func() { provider.CursorSurfaceModels["kimi-k3"] = original }()
-	check = checkCursorModel(Credential{})
+	check = checkCursorModel(Credential{}, rejects)
 	if check.OK || !strings.Contains(check.Detail, "retired-model") {
 		t.Fatalf("rejected alias must fail: %#v", check)
 	}

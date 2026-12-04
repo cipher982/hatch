@@ -19,6 +19,10 @@ type Credential struct {
 
 type Options struct {
 	Cursor Credential
+	// CursorRejects asks Cursor whether it refuses a model ID by sending it
+	// one request. The CLI runs that request as a normal Hatch run, so the
+	// conversation Cursor keeps is labelled and listed like any other run.
+	CursorRejects func(model string) bool
 }
 
 type Check struct {
@@ -44,7 +48,7 @@ func Run(options Options) []Check {
 		checkHarness("harness.pi", "pi"),
 		checkHarness("harness.omp", "omp"),
 		checkHarness("harness.agy", "agy"),
-		checkCursorModel(options.Cursor),
+		checkCursorModel(options.Cursor, options.CursorRejects),
 		checkPiModels("bedrock.catalog", modelValues(provider.BedrockSurfaceModels)),
 		checkPiModels("codex.catalog", modelValues(provider.CodexSurfaceModels)),
 		checkAntigravityModels("gemini.catalog", modelValues(provider.GeminiSurfaceModels)),
@@ -142,7 +146,7 @@ func replaceEnvironment(environment []string, name, value string) []string {
 	return append(result, prefix+value)
 }
 
-func checkCursorModel(credential Credential) Check {
+func checkCursorModel(credential Credential, rejects func(model string) bool) Check {
 	if credential.ResolutionError != nil {
 		return Check{Name: "cursor.catalog", Detail: "credential resolver failed for catalog probe: " + credential.ResolutionError.Error()}
 	}
@@ -181,7 +185,7 @@ func checkCursorModel(credential Credential) Check {
 		}
 		// `cursor-agent models` omits some valid IDs (for example grok-4.7-high),
 		// so an unlisted alias is only stale when Cursor rejects it outright.
-		if cursorRejectsModel(model, credential) {
+		if rejects != nil && rejects(model) {
 			missing = append(missing, model)
 		} else {
 			hidden++
@@ -195,20 +199,6 @@ func checkCursorModel(credential Credential) Check {
 		detail += fmt.Sprintf(" (%d accepted by Cursor but not listed)", hidden)
 	}
 	return Check{Name: "cursor.catalog", OK: true, Detail: detail}
-}
-
-// cursorRejectsModel reports whether cursor-agent refuses the model ID before
-// sending a request. Any other outcome (success, usage limit, auth) means the
-// ID itself is valid.
-func cursorRejectsModel(model string, credential Credential) bool {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "cursor-agent", "--print", "--trust", "--model", model, "--output-format", "text", "Reply exactly: ok")
-	if strings.TrimSpace(credential.Value) != "" {
-		cmd.Env = replaceEnvironment(os.Environ(), "CURSOR_API_KEY", credential.Value)
-	}
-	output, _ := cmd.CombinedOutput()
-	return strings.Contains(string(output), "Cannot use this model")
 }
 
 // ParseAntigravityModelIDs reads `agy models` output (model id, tab, display
