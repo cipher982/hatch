@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"crypto/rand"
 	"fmt"
 )
 
@@ -50,12 +51,28 @@ type Invocation struct {
 	// flag. Longhouse imports a provider-store transcript like any session, so
 	// Hatch labels it (see run.writeSessionLabel).
 	TranscriptPersistence string
+	// PresetSessionID is the provider session id Hatch chose before launch
+	// (Claude --session-id), so the run is labelled before the provider
+	// writes any of its transcript.
+	PresetSessionID string
 }
 
 const (
 	TranscriptSuppressed    = "suppressed"
 	TranscriptProviderStore = "provider_store"
 )
+
+// newSessionID returns a random version 4 UUID, the form Claude requires for
+// --session-id.
+func newSessionID() (string, error) {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", fmt.Errorf("choose a session id: %w", err)
+	}
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16]), nil
+}
 
 func PreparePrompt(prompt string) string {
 	return boundedRunContract + "\n\nUser task:\n" + prompt
@@ -81,13 +98,19 @@ func buildInvocation(req Request, policy ReasoningPolicy) (Invocation, error) {
 		if outputFormat == "" || outputFormat == "text" {
 			outputFormat = "stream-json"
 		}
+		// The transcript is kept, so Longhouse records the run under its
+		// caller; the preset id lets Hatch label it before Claude starts.
+		sessionID, err := newSessionID()
+		if err != nil {
+			return Invocation{}, err
+		}
 		argv := []string{"claude"}
 		if outputFormat == "stream-json" {
 			argv = append(argv, "--verbose")
 		}
 		argv = append(argv, "--print", "-", "--output-format", outputFormat, "--model", model,
 			"--dangerously-skip-permissions",
-			"--no-session-persistence", "--tools", "default", "--effort", policy.Effort,
+			"--session-id", sessionID, "--tools", "default", "--effort", policy.Effort,
 		)
 		if req.IncludePartialMessages || req.OutputFormat == "" || req.OutputFormat == "text" {
 			argv = append(argv, "--include-partial-messages")
@@ -100,7 +123,7 @@ func buildInvocation(req Request, policy ReasoningPolicy) (Invocation, error) {
 		}
 		return redactInvocation(Invocation{
 			Argv: argv, Stdin: []byte(prompt), StreamFormat: streamFormat, Adapter: adapter,
-			ReasoningPolicy: policy, TranscriptPersistence: TranscriptSuppressed,
+			ReasoningPolicy: policy, TranscriptPersistence: TranscriptProviderStore, PresetSessionID: sessionID,
 			UnsetEnv: []string{
 				"OPENAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_API_KEY", "ANTHROPIC_API_KEY",
 				"ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK",

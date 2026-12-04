@@ -3,6 +3,7 @@ package provider
 import (
 	"encoding/json"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -153,10 +154,13 @@ func TestBuildAdvancedBackendInvocations(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if !regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`).MatchString(got.PresetSessionID) {
+			t.Fatalf("claude preset session id = %q", got.PresetSessionID)
+		}
 		want := []string{
 			"claude", "--verbose", "--print", "-", "--output-format", "stream-json",
 			"--model", "claude-opus-5-5", "--dangerously-skip-permissions",
-			"--no-session-persistence", "--tools", "default", "--effort", "high", "--include-partial-messages",
+			"--session-id", got.PresetSessionID, "--tools", "default", "--effort", "high", "--include-partial-messages",
 		}
 		if !reflect.DeepEqual(got.Argv, want) || got.ReasoningPolicy != (ReasoningPolicy{Effort: "high", Source: "explicit", Support: "native"}) {
 			t.Fatalf("claude invocation = %#v", got)
@@ -398,7 +402,8 @@ func TestEveryBackendDeclaresTranscriptPersistence(t *testing.T) {
 		want    string
 		init    map[string]any
 	}{
-		{Request{Backend: "claude", Model: "claude-opus-5-5", Prompt: "p"}, TranscriptSuppressed, nil},
+		{Request{Backend: "claude", Model: "claude-opus-5-5", Prompt: "p"}, TranscriptProviderStore,
+			map[string]any{"type": "system", "subtype": "init", "session_id": "claude-id"}},
 		{Request{Backend: "codex", Model: "gpt-6.1-sol", Prompt: "p", APIKey: "k"}, TranscriptSuppressed, nil},
 		{Request{Backend: "pi", Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "k"}, TranscriptSuppressed, nil},
 		{Request{Backend: "omp", Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "k"}, TranscriptSuppressed, nil},

@@ -82,21 +82,26 @@ hooks (the command guard included) and config, as when he launches the CLI
 himself. Claude loads all setting sources; Cursor and Antigravity run in the
 real `$HOME`; raw `-b codex` uses `~/.codex` with the key in `CODEX_API_KEY`,
 which codex bills without touching the ChatGPT login there. A run keeps
-separate only: its session files (Claude `--no-session-persistence`, Codex
-`--ephemeral`, Pi `--no-session` with a per-run agent dir that links the
-user's config and holds the run's `models.json`), Pi `--no-extensions`
-(Hatch loads its own copy of the DCG extension), and the caller's Longhouse
-session identity, which is dropped from the env so the run's Longhouse hooks
-do not act on the caller's session. Antigravity and Cursor have no switch to
-skip their transcript, so their runs land in the provider's normal store
-(`Invocation.TranscriptPersistence = provider_store`). For those Hatch writes a
-Longhouse launch label on the first stream line that names the session and
-again at exit (`internal/run/session_label.go`):
+separate only: its session files for Codex (`--ephemeral`) and Pi/OMP
+(`--no-session` with a per-run agent dir that links the user's config and
+holds the run's `models.json`), Pi `--no-extensions` (Hatch loads its own copy
+of the DCG extension), and the caller's Longhouse session identity, which is
+dropped from the env so the run's Longhouse hooks do not act on the caller's
+session. Claude, Antigravity and Cursor runs keep their transcript in the
+provider's normal store (`Invocation.TranscriptPersistence = provider_store`),
+so Longhouse records them: Claude by choice (since 0.3.15; a run also appears
+in Claude Code's own `/resume` list for its directory), Antigravity and Cursor
+because they have no switch to skip it. For each, Hatch writes a Longhouse
+launch label (`internal/run/session_label.go`):
 `<LONGHOUSE_HOME>/provider-session-metadata/<provider>/<session id>.json`, with
 `origin_kind=hatch_automation`, the run id and the caller's Longhouse session.
-Longhouse then records the run hidden from the timeline, under its caller. Every
-run is labelled, including ones started from a terminal. A backend that keeps a
-store transcript must name its session id on the stream
+For Claude, Hatch picks the session id itself (`--session-id`,
+`Invocation.PresetSessionID`) and writes the label before Claude starts; for
+the others, on the first stream line that names the session. It writes it
+again at exit. Longhouse then records the run hidden from the timeline, under
+its caller, and the `longhouse-child-run-leaks` Sauron job pages if one shows.
+Every run is labelled, including ones started from a terminal. A backend that
+keeps a store transcript must name its session id on the stream
 (`provider.NativeSessionID`); `TestEveryBackendDeclaresTranscriptPersistence`
 enforces it.
 

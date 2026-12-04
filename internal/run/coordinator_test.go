@@ -847,6 +847,58 @@ printf '%s\n' '{"event":"result","result":{"conversation_id":"conv-label","statu
 	}
 }
 
+// A run whose session id Hatch chose (Claude --session-id) is labelled before
+// the provider starts, so no batch of its transcript can ship unlabelled.
+func TestPresetSessionIDIsLabelledBeforeTheProviderStarts(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("LONGHOUSE_HOME", "")
+	if err := os.MkdirAll(filepath.Join(home, ".longhouse"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	preset := "6f1e2d3c-4b5a-4978-8a6b-5c4d3e2f1a0b"
+	label := filepath.Join(home, ".longhouse", "provider-session-metadata", "claude", preset+".json")
+	seen := filepath.Join(t.TempDir(), "seen")
+	fakeClaude := filepath.Join(t.TempDir(), "claude")
+	// The fake checks for the label before printing a single line.
+	script := `#!/bin/sh
+[ -f "` + label + `" ] && cp "` + label + `" "` + seen + `"
+printf '%s\n' '{"type":"system","subtype":"init","session_id":"` + preset + `"}'
+printf '%s\n' '{"type":"result","subtype":"success","is_error":false,"result":"ok","session_id":"` + preset + `"}'
+`
+	if err := os.WriteFile(fakeClaude, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	caller := "0F1E2D3C-4B5A-4697-8877-665544332211"
+	result := NewCoordinator(NewStore(filepath.Join(t.TempDir(), "runs"))).Execute(Request{
+		Surface: "claude", Backend: "claude", Provider: "anthropic", Model: "claude-opus-5-5",
+		Prompt: "Reply PONG", Timeout: 10 * time.Second, Automation: true,
+		Provenance: &Provenance{CallerCWD: home, CallerKind: "longhouse", CallerSessionID: caller},
+		Invocation: provider.Invocation{
+			Argv: []string{fakeClaude}, RedactedArgv: []string{fakeClaude}, StreamFormat: "jsonl", Adapter: "claude",
+			ReasoningPolicy:       provider.ReasoningPolicy{Effort: "high", Source: "explicit", Support: "native"},
+			SetEnv:                map[string]string{},
+			TranscriptPersistence: provider.TranscriptProviderStore,
+			PresetSessionID:       preset,
+		},
+	})
+	if result.Run == nil {
+		t.Fatalf("result = %#v", result)
+	}
+	data, err := os.ReadFile(seen)
+	if err != nil {
+		t.Fatalf("label did not exist when the provider started: %v", err)
+	}
+	var got map[string]string
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got["provider"] != "claude" || got["provider_session_id"] != preset || got["origin_kind"] != "hatch_automation" ||
+		got["hatch_run_id"] != result.Run.RunID || got["parent_longhouse_session_id"] != strings.ToLower(caller) {
+		t.Fatalf("label = %v", got)
+	}
+}
+
 // No label without a provider-store transcript, and none for a user without
 // Longhouse.
 func TestSessionLabelerSkipsSuppressedRunsAndMissingLonghouse(t *testing.T) {

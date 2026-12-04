@@ -128,6 +128,8 @@ func (c Coordinator) Execute(req Request) PublicResult {
 	// whether or not anyone watches its progress and whether or not an agent
 	// started it.
 	labeler := newSessionLabeler(req.Invocation, artifact.Manifest.RunID, req.Provenance)
+	// A preset session id is labelled now, before the provider writes anything.
+	labeler.write(req.Invocation.PresetSessionID)
 	var progress *provider.ProgressParser
 	if req.Progress != nil && req.Invocation.Adapter != "" && req.Invocation.Adapter != "raw" {
 		progress = provider.NewProgressParser(req.Invocation.Adapter, req.ProgressLabel)

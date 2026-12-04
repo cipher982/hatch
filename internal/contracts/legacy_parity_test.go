@@ -3,6 +3,7 @@ package contracts
 import (
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -58,6 +59,8 @@ func TestContractLegacyParityCommandBuilders(t *testing.T) {
 
 // The frozen corpus owns provider flags and prompt transport, not editorial
 // wording in the current bounded-run instruction. Preserve the original task.
+var sessionIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+
 func normalizePromptArgs(t *testing.T, actual, expected []string, prompt string) []string {
 	t.Helper()
 	if len(actual) != len(expected) {
@@ -65,6 +68,14 @@ func normalizePromptArgs(t *testing.T, actual, expected []string, prompt string)
 	}
 	result := append([]string(nil), actual...)
 	for i, arg := range expected {
+		// A run-scoped id Hatch picks per run (Claude --session-id).
+		if arg == "$SESSION_ID" {
+			if !sessionIDPattern.MatchString(actual[i]) {
+				t.Fatalf("argument %d = %q, want a fresh session UUID", i, actual[i])
+			}
+			result[i] = arg
+			continue
+		}
 		if arg == "$PREPARED_PROMPT" {
 			if !strings.HasSuffix(actual[i], prompt) {
 				t.Fatal("argv-prompt provider did not receive the original task intact")
