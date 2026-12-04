@@ -13,6 +13,12 @@ CLI-only headless runner for complete one-turn Claude, Codex, Cursor, Gemini
   --go-binary ./dist/hatch_$(tr -d '[:space:]' < VERSION)_darwin_arm64/hatch
 ```
 
+**Pushing does not deploy.** Agent Home only checks that a `hatch` binary
+exists; nothing rebuilds it. After any commit that changes behavior, run the
+two commands above on every host that runs Hatch, cinder (`ssh cinder`,
+darwin_arm64) and cube-ws (linux_amd64), then confirm `hatch --version` shows
+the new commit on both. The work is not done until both hosts run it.
+
 The installer is Go-only and never falls back per invocation, and keeps only the
 three newest installed builds (current plus two rollbacks). Bump `VERSION` when
 the binary's behavior changes. The retired Python 0.1.0 source remains available
