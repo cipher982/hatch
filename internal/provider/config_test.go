@@ -212,7 +212,7 @@ func TestBuildAdvancedBackendInvocations(t *testing.T) {
 
 	for _, backend := range []string{"pi", "omp"} {
 		t.Run(backend+" uses explicit headless JSON mode", func(t *testing.T) {
-			got, err := Build(Request{Backend: backend, Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "secret"})
+			got, err := Build(Request{Backend: backend, Model: "openai/gpt-6.2-sol", Prompt: "p", APIKey: "secret"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -221,7 +221,7 @@ func TestBuildAdvancedBackendInvocations(t *testing.T) {
 				t.Fatalf("%s invocation = %#v", backend, got)
 			}
 			joined := strings.Join(got.Argv, " ")
-			for _, want := range []string{"--mode json", "--no-session", "--model openai/gpt-6.1-sol", "--thinking medium"} {
+			for _, want := range []string{"--mode json", "--no-session", "--model openai/gpt-6.2-sol", "--thinking medium"} {
 				if !strings.Contains(joined, want) {
 					t.Fatalf("%s argv lacks %q: %#v", backend, want, got.Argv)
 				}
@@ -290,9 +290,10 @@ func TestPiGLMRoutingOverridesTheBuiltInModel(t *testing.T) {
 	}
 }
 
-func TestPiDeclaresGPT61ModelsMissingFromItsCatalog(t *testing.T) {
+func TestPiDeclaresModelsMissingFromItsCatalog(t *testing.T) {
 	for model, wantNone := range map[string]bool{
-		"amazon-bedrock/global.openai.gpt-6.1-sol":   false,
+		"amazon-bedrock/global.openai.gpt-6.2-astra": false,
+		"amazon-bedrock/global.openai.gpt-6.2-sol":   false,
 		"amazon-bedrock/global.openai.gpt-6.1-terra": true,
 	} {
 		providerName, id, _ := strings.Cut(model, "/")
@@ -313,7 +314,7 @@ func TestPiDeclaresGPT61ModelsMissingFromItsCatalog(t *testing.T) {
 		t.Fatalf("sonnet override = %#v", override)
 	}
 	// An unsurfaced model Hatch knows nothing about adds nothing.
-	if config := piConfig(t, "amazon-bedrock/global.openai.gpt-6-astra", ""); config != nil {
+	if config := piConfig(t, "amazon-bedrock/global.openai.gpt-6-astra", "high"); config != nil {
 		t.Fatalf("unsurfaced model got a models.json: %#v", config)
 	}
 }
@@ -381,7 +382,7 @@ func TestPiNoneEffortIsPiOff(t *testing.T) {
 
 func TestPiHasNoCwdFlagButOmpDoes(t *testing.T) {
 	for backend, want := range map[string]bool{"pi": false, "omp": true} {
-		got, err := Build(Request{Backend: backend, Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "k", CWD: "/work"})
+		got, err := Build(Request{Backend: backend, Model: "openai/gpt-6.2-sol", Prompt: "p", APIKey: "k", CWD: "/work"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -423,8 +424,8 @@ func TestEveryBackendDeclaresTranscriptPersistence(t *testing.T) {
 		{Request{Backend: "claude", Model: "claude-opus-5-5", Prompt: "p"}, TranscriptProviderStore,
 			map[string]any{"type": "system", "subtype": "init", "session_id": "claude-id"}},
 		{Request{Backend: "codex", Model: "gpt-6.2-sol", Prompt: "p"}, TranscriptSuppressed, nil},
-		{Request{Backend: "pi", Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "k"}, TranscriptSuppressed, nil},
-		{Request{Backend: "omp", Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "k"}, TranscriptSuppressed, nil},
+		{Request{Backend: "pi", Model: "openai/gpt-6.2-sol", Prompt: "p", APIKey: "k"}, TranscriptSuppressed, nil},
+		{Request{Backend: "omp", Model: "openai/gpt-6.2-sol", Prompt: "p", APIKey: "k"}, TranscriptSuppressed, nil},
 		{Request{Backend: "cursor", Model: "grok-4.7-high", Prompt: "p"}, TranscriptProviderStore,
 			map[string]any{"type": "system", "subtype": "init", "session_id": "cursor-id"}},
 		{Request{Backend: "antigravity", Model: "gemini-4-neon-medium", Prompt: "p"}, TranscriptProviderStore,

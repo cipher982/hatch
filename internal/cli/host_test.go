@@ -102,7 +102,7 @@ func TestApplyDCGLoadsGuardExtensionIntoPi(t *testing.T) {
 		t.Fatal(err)
 	}
 	runner := writeFakeGuardRunner(t, home)
-	invocation, err := provider.Build(provider.Request{Backend: "pi", Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "key"})
+	invocation, err := provider.Build(provider.Request{Backend: "pi", Model: "openai/gpt-6.2-sol", Prompt: "p", APIKey: "key"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestApplyDCGLoadsGuardExtensionIntoOMP(t *testing.T) {
 		t.Fatal(err)
 	}
 	runner := writeFakeGuardRunner(t, home)
-	invocation, err := provider.Build(provider.Request{Backend: "omp", Model: "openai/gpt-6.1-sol", Prompt: "p", APIKey: "key"})
+	invocation, err := provider.Build(provider.Request{Backend: "omp", Model: "openai/gpt-6.2-sol", Prompt: "p", APIKey: "key"})
 	if err != nil {
 		t.Fatal(err)
 	}

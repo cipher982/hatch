@@ -274,8 +274,8 @@ func TestCoordinatorStructuredProviders(t *testing.T) {
 	}{
 		{"claude", "claude", "haiku", "success_claude", "fake claude output", "claude-session-oracle"},
 		{"cursor", "cursor", "grok-4.7-high", "success_cursor", "fake cursor output", "cursor-session-oracle"},
-		{"pi", "pi", "openai/gpt-6-astra", "success_pi", "fake success_pi output", ""},
-		{"omp", "omp", "openai/gpt-6-astra", "success_omp", "fake success_omp output", ""},
+		{"pi", "pi", "openai/gpt-6.2-astra", "success_pi", "fake success_pi output", ""},
+		{"omp", "omp", "openai/gpt-6.2-astra", "success_omp", "fake success_omp output", ""},
 		{"cursor-kimi", "cursor", "kimi-k3", "success_cursor_kimi", "fake cursor kimi output", "cursor-kimi-session-oracle"},
 	}
 	for _, test := range tests {
@@ -329,9 +329,9 @@ func TestCoordinatorStructuredFailureAndRecovery(t *testing.T) {
 		warnings                                          int
 	}{
 		{"cursor error", "cursor", "grok-4.7-high", "cursor_error", "", "request rejected", false, OutcomeFailed, 0},
-		{"pi error", "pi", "openai/gpt-6-astra", "pi_error", "", "provider unavailable", false, OutcomeFailed, 0},
-		{"pi recovered", "pi", "openai/gpt-6-astra", "pi_transient_then_success", "recovered answer", "", true, OutcomeSucceededWarnings, 1},
-		{"pi missing terminal", "pi", "openai/gpt-6-astra", "pi_missing_terminal", "useful evidence", "structured provider output did not contain a terminal marker", false, OutcomeFailed, 1},
+		{"pi error", "pi", "openai/gpt-6.2-astra", "pi_error", "", "provider unavailable", false, OutcomeFailed, 0},
+		{"pi recovered", "pi", "openai/gpt-6.2-astra", "pi_transient_then_success", "recovered answer", "", true, OutcomeSucceededWarnings, 1},
+		{"pi missing terminal", "pi", "openai/gpt-6.2-astra", "pi_missing_terminal", "useful evidence", "structured provider output did not contain a terminal marker", false, OutcomeFailed, 1},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

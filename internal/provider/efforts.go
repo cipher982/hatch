@@ -39,7 +39,6 @@ var modelEfforts = map[string][]string{
 	"amazon-bedrock/global.anthropic.claude-fable-5-2":  {"low", "medium", "high", "xhigh", "max"},
 	"amazon-bedrock/global.openai.gpt-6.2-astra":        {"low", "medium", "high", "xhigh", "max"},
 	"amazon-bedrock/global.openai.gpt-6.2-sol":          {"low", "medium", "high", "xhigh", "max"},
-	"amazon-bedrock/global.openai.gpt-6.1-sol":          {"low", "medium", "high", "xhigh", "max"},
 	"amazon-bedrock/global.openai.gpt-6.1-terra":        {"none", "low", "medium", "high", "xhigh", "max"},
 	"amazon-bedrock/global.openai.gpt-6-luna":           {"none", "low", "medium", "high", "xhigh", "max"},
 

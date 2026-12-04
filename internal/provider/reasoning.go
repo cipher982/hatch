@@ -70,10 +70,12 @@ func ResolveReasoning(backend, model, requested string) (ReasoningPolicy, error)
 	case "claude":
 		return resolveClaudeReasoning(requested)
 	case "codex":
-		if efforts, declared := modelEfforts[model]; declared {
-			return resolveDeclaredReasoning(model, requested, efforts)
+		if model == "" {
+			// Raw -b codex with no model: codex runs its own default model,
+			// which takes every effort but none.
+			return resolveDeclaredReasoning("codex's default model", requested, []string{"low", "medium", "high", "xhigh", "max"})
 		}
-		return resolveNativeReasoning("Codex", requested, model)
+		return resolveOpenAIReasoning(model, requested)
 	case "pi", "omp":
 		return resolvePiReasoning(backend, model, requested)
 	case "cursor":
@@ -101,11 +103,8 @@ func resolvePiReasoning(backend, model, requested string) (ReasoningPolicy, erro
 	if efforts, declared := modelEfforts[model]; declared {
 		return resolveDeclaredReasoning(model, requested, efforts)
 	}
-	if isBedrockOpenAIModel(model) {
-		return resolvePiOpenAIReasoning(model, requested)
-	}
-	if strings.HasPrefix(model, "openai/") {
-		return resolvePiOpenAIReasoning(model, requested)
+	if isBedrockOpenAIModel(model) || strings.HasPrefix(model, "openai/") {
+		return resolveOpenAIReasoning(model, requested)
 	}
 	if strings.HasPrefix(model, "google-antigravity/") || strings.HasPrefix(model, "google/") {
 		effort, source := requested, "explicit"
@@ -131,64 +130,22 @@ func resolveClaudeReasoning(requested string) (ReasoningPolicy, error) {
 	return ReasoningPolicy{Effort: effort, Source: source, Support: "native"}, nil
 }
 
-func resolveNativeReasoning(providerName, requested, model string) (ReasoningPolicy, error) {
-	effort, source := requested, "explicit"
-	if effort == "" {
-		effort, source = DefaultReasoningEffort, "default"
-	}
-	known, supportsNone, supportsMax := knownOpenAIModel(model)
-	if model != "" && !known {
-		if requested == "" {
-			return ReasoningPolicy{}, fmt.Errorf("%s model %q has no verified reasoning variants; pass --reasoning-effort explicitly", providerName, model)
-		}
-		return ReasoningPolicy{Effort: effort, Source: source, Support: "unknown"}, nil
-	}
-	if known && (effort == "max" && !supportsMax || effort == "none" && !supportsNone) {
-		return ReasoningPolicy{}, fmt.Errorf("reasoning effort %q is not supported by %s model %q", effort, providerName, model)
-	}
-	return ReasoningPolicy{Effort: effort, Source: source, Support: "native"}, nil
-}
-
-func resolvePiOpenAIReasoning(model, requested string) (ReasoningPolicy, error) {
-	known, supportsNone, supportsMax := knownOpenAIModel(model)
-	if !known {
-		if requested == "" {
-			return ReasoningPolicy{}, fmt.Errorf("model %q has no verified reasoning variants; pass --reasoning-effort explicitly", model)
-		}
-		return ReasoningPolicy{Effort: requested, Source: "explicit", Support: "unknown"}, nil
-	}
-	effort, source := requested, "explicit"
-	if effort == "" {
-		effort, source = DefaultReasoningEffort, "default"
-	}
-	if effort == "max" && !supportsMax || effort == "none" && !supportsNone {
-		return ReasoningPolicy{}, fmt.Errorf("reasoning effort %q is not supported by model %q", effort, model)
-	}
-	return ReasoningPolicy{Effort: effort, Source: source, Support: "native"}, nil
-}
-
-func knownOpenAIModel(model string) (known, supportsNone, supportsMax bool) {
+// resolveOpenAIReasoning applies the effort table to an OpenAI model under any
+// prefix (openai/gpt-6.2-sol, amazon-bedrock/global.openai.gpt-6.2-sol). An
+// OpenAI model Hatch does not list must name its effort: Hatch will not guess
+// the levels of an unverified model.
+func resolveOpenAIReasoning(model, requested string) (ReasoningPolicy, error) {
 	name := model
 	for _, prefix := range []string{"openai/", "openai."} {
 		if index := strings.LastIndex(name, prefix); index >= 0 {
 			name = name[index+len(prefix):]
 		}
 	}
-	for _, suffix := range []string{"-fast", "-pro"} {
-		name = strings.TrimSuffix(name, suffix)
+	if efforts, declared := modelEfforts[name]; declared {
+		return resolveDeclaredReasoning(model, requested, efforts)
 	}
-	switch name {
-	case "gpt-6-astra", "gpt-6.2-astra", "gpt-6.2-sol":
-		return true, false, true
-	case "gpt-6.1-sol":
-		return true, false, true
-	case "gpt-6.1-terra":
-		return true, true, true
-	case "gpt-6-luna":
-		return true, true, true
-	case "gpt-5.5", "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano":
-		return true, true, false
-	default:
-		return false, false, false
+	if requested == "" {
+		return ReasoningPolicy{}, fmt.Errorf("model %q has no verified reasoning levels; pass --reasoning-effort explicitly", model)
 	}
+	return ReasoningPolicy{Effort: requested, Source: "explicit", Support: "unknown"}, nil
 }

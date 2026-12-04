@@ -45,9 +45,9 @@ func fakePi(t *testing.T, listing string) {
 
 func TestCheckPiModelsAcceptsCatalogAndHatchDeclaredModels(t *testing.T) {
 	fakePi(t, piModelTable)
-	// gpt-6.1-sol and the 1017 DeepSeek snapshot are absent from the listing:
+	// gpt-6.2-sol and the 1017 DeepSeek snapshot are absent from the listing:
 	// Hatch declares them in its own models.json.
-	check := checkPiModels("bedrock.catalog", []string{"amazon-bedrock/global.openai.gpt-6-astra", "amazon-bedrock/global.openai.gpt-6.1-sol"})
+	check := checkPiModels("bedrock.catalog", []string{"amazon-bedrock/global.openai.gpt-6-astra", "amazon-bedrock/global.openai.gpt-6.2-sol"})
 	if !check.OK {
 		t.Fatalf("check = %#v", check)
 	}

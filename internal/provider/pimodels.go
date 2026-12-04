@@ -37,9 +37,6 @@ var piCatalogGaps = map[string]func() map[string]any{
 	"amazon-bedrock/global.openai.gpt-6.2-sol": func() map[string]any {
 		return piOpenAIModel("global.openai.gpt-6.2-sol", "GPT-6.2 Sol (Global)", "bedrock-converse-stream")
 	},
-	"amazon-bedrock/global.openai.gpt-6.1-sol": func() map[string]any {
-		return piOpenAIModel("global.openai.gpt-6.1-sol", "GPT-6.1 Sol (Global)", "bedrock-converse-stream")
-	},
 	"amazon-bedrock/global.openai.gpt-6.1-terra": func() map[string]any {
 		return piOpenAIModel("global.openai.gpt-6.1-terra", "GPT-6.1 Terra (Global)", "bedrock-converse-stream")
 	},
