@@ -4,6 +4,10 @@ Status: reviewed architecture and implementation plan
 
 Scope: every surfaced command, raw backend escape hatch, and Expert consultation
 
+Update 2026-12-04: `hatch expert` and the HTTP execution path were removed.
+Every run is now a provider subprocess. The Expert and HTTP sections below
+record the design as built; existing HTTP run records stay readable.
+
 Supersedes: the OpenCode-only durability design shipped in `48b1cac`
 
 Implementation plan: `docs/go-rewrite-epic.md`

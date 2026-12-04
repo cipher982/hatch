@@ -664,9 +664,9 @@
     },
     {
       "node_id": "tests/test_cli.py::TestCreateParser::test_expert_timeout_default_remains_900",
-      "disposition": "preserved_by_go_unit",
-      "proof": "internal/cli.TestMainExpertJSON",
-      "reason": null
+      "disposition": "intentional_change",
+      "proof": "internal/cli.TestMainRejectsRemovedExpertCommand",
+      "reason": "hatch expert (one OpenAI Responses API call with an API key) was removed on 2026-12-04; David no longer uses API keys. The command now fails as a config error and runs nothing."
     },
     {
       "node_id": "tests/test_cli.py::TestCreateParser::test_timeout_short_flag",
@@ -796,15 +796,15 @@
     },
     {
       "node_id": "tests/test_cli.py::TestSpecialCommands::test_expert_dispatches_single_call",
-      "disposition": "preserved_by_go_unit",
-      "proof": "internal/cli.TestMainExpertJSON",
-      "reason": null
+      "disposition": "intentional_change",
+      "proof": "internal/cli.TestMainRejectsRemovedExpertCommand",
+      "reason": "hatch expert (one OpenAI Responses API call with an API key) was removed on 2026-12-04; David no longer uses API keys. The command now fails as a config error and runs nothing."
     },
     {
       "node_id": "tests/test_cli.py::TestSpecialCommands::test_expert_can_disable_web_search",
-      "disposition": "preserved_by_go_unit",
-      "proof": "internal/cli.TestMainExpertJSON",
-      "reason": null
+      "disposition": "intentional_change",
+      "proof": "internal/cli.TestMainRejectsRemovedExpertCommand",
+      "reason": "hatch expert (one OpenAI Responses API call with an API key) was removed on 2026-12-04; David no longer uses API keys. The command now fails as a config error and runs nothing."
     },
     {
       "node_id": "tests/test_cli.py::TestGetPrompt::test_prompt_from_args",
@@ -1462,15 +1462,15 @@
     },
     {
       "node_id": "tests/test_expert.py::test_build_payload_keeps_expert_sync_and_enables_web_search_by_default",
-      "disposition": "preserved_by_go_unit",
-      "proof": "internal/expert.TestBuildPayload",
-      "reason": null
+      "disposition": "intentional_change",
+      "proof": "internal/cli.TestMainRejectsRemovedExpertCommand",
+      "reason": "hatch expert (one OpenAI Responses API call with an API key) was removed on 2026-12-04; David no longer uses API keys. The command now fails as a config error and runs nothing."
     },
     {
       "node_id": "tests/test_expert.py::test_build_payload_can_disable_web_search",
-      "disposition": "preserved_by_go_unit",
-      "proof": "internal/expert.TestBuildPayload",
-      "reason": null
+      "disposition": "intentional_change",
+      "proof": "internal/cli.TestMainRejectsRemovedExpertCommand",
+      "reason": "hatch expert (one OpenAI Responses API call with an API key) was removed on 2026-12-04; David no longer uses API keys. The command now fails as a config error and runs nothing."
     },
     {
       "node_id": "tests/test_expert.py::test_build_payload_can_disable_background_storage",
@@ -1480,27 +1480,27 @@
     },
     {
       "node_id": "tests/test_expert.py::test_build_payload_can_enable_web_search",
-      "disposition": "preserved_by_go_unit",
-      "proof": "internal/expert.TestBuildPayload",
-      "reason": null
+      "disposition": "intentional_change",
+      "proof": "internal/cli.TestMainRejectsRemovedExpertCommand",
+      "reason": "hatch expert (one OpenAI Responses API call with an API key) was removed on 2026-12-04; David no longer uses API keys. The command now fails as a config error and runs nothing."
     },
     {
       "node_id": "tests/test_expert.py::test_run_expert_sync_returns_output_and_metadata",
-      "disposition": "preserved_by_go_unit",
-      "proof": "internal/expert.TestRunPollsAndReturnsMetadata",
-      "reason": null
+      "disposition": "intentional_change",
+      "proof": "internal/cli.TestMainRejectsRemovedExpertCommand",
+      "reason": "hatch expert (one OpenAI Responses API call with an API key) was removed on 2026-12-04; David no longer uses API keys. The command now fails as a config error and runs nothing."
     },
     {
       "node_id": "tests/test_expert.py::test_run_expert_sync_polls_background_response",
-      "disposition": "preserved_by_go_unit",
-      "proof": "internal/expert.TestRunPollsAndReturnsMetadata",
-      "reason": null
+      "disposition": "intentional_change",
+      "proof": "internal/cli.TestMainRejectsRemovedExpertCommand",
+      "reason": "hatch expert (one OpenAI Responses API call with an API key) was removed on 2026-12-04; David no longer uses API keys. The command now fails as a config error and runs nothing."
     },
     {
       "node_id": "tests/test_expert.py::test_run_expert_sync_timeout_leaves_background_response_running",
-      "disposition": "preserved_by_go_unit",
-      "proof": "internal/expert.TestRunTimeoutLeavesRemoteResponse",
-      "reason": null
+      "disposition": "intentional_change",
+      "proof": "internal/cli.TestMainRejectsRemovedExpertCommand",
+      "reason": "hatch expert (one OpenAI Responses API call with an API key) was removed on 2026-12-04; David no longer uses API keys. The command now fails as a config error and runs nothing."
     },
     {
       "node_id": "tests/test_integration.py::TestZaiIntegration::test_simple_math_question",

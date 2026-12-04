@@ -28,7 +28,7 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer, stdoutTTY bo
 
 func MainContext(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer, stdoutTTY bool) int {
 	if len(args) > 0 && args[0] == "expert" {
-		return runExpert(ctx, args[1:], stdin, stdout, stderr)
+		return renderConfigError(true, stdout, stderr, fmt.Errorf(`hatch expert was removed: it called the OpenAI API with an API key. Ask an agent instead, for example hatch codex sol "question"`))
 	}
 	if len(args) > 0 && args[0] == "runs" {
 		return runRuns(args[1:], stdout, stderr, stdoutTTY)
@@ -397,10 +397,9 @@ const Help = `usage: hatch <model> [OPTIONS] "prompt"
        hatch gemini <neon|carbon|hydrogen> [OPTIONS] "prompt"
        hatch opencode-go <deepseek> [OPTIONS] "prompt"
        hatch openrouter <deepseek|glm-5.3-flash> [OPTIONS] "prompt"
-       hatch expert [OPTIONS] "prompt"
        hatch runs <list|inspect|read|audit|gc> [OPTIONS]
 
-One headless CLI for Claude, Bedrock, Codex, Cursor, Gemini, OpenCode Go, OpenRouter, and expert calls
+One headless CLI for Claude, Bedrock, Codex, Cursor, Gemini, OpenCode Go, and OpenRouter agent runs
 
 Model-first aliases (each surface bills a different account):
   Claude (personal Max subscription):   haiku, sonnet, opus, fable, fable-5.2
@@ -434,7 +433,6 @@ Start here:
   hatch cursor grok "Review this branch"
   hatch cursor kimi-k3 "Review this branch"
   hatch cursor gemini-4-carbon "Summarize this code"
-  hatch expert "Is this refactor direction sound?"
 
 Follow up on an earlier run (any model, any surface):
   hatch --resume <run-id> "Now fix what you found"      same model, same directory

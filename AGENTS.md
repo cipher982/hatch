@@ -1,7 +1,7 @@
 # hatch
 
 CLI-only headless runner for complete one-turn Claude, Codex, Cursor, Gemini
-(Antigravity), OpenRouter, and expert calls.
+(Antigravity), OpenCode Go, and OpenRouter calls.
 
 **Owner**: david010@gmail.com
 
@@ -36,15 +36,13 @@ authoritative when they differ):
 - `hatch gemini <neon|carbon|hydrogen>` (bare `hatch neon`, `hatch carbon`, `hatch hydrogen`) → Gemini 4 Neon, Carbon, and Hydrogen (`gemini-4-{neon,carbon,hydrogen}-medium`) via Google's own Antigravity CLI (`agy`) on the personal Google AI Ultra subscription (**personal work only**; Zeta Gemini work uses `hatch cursor gemini-4-carbon`). Bare `hatch gemini` requires an explicit model; `argon` is deprecated (superseded by `carbon`). Gemini takes no `--reasoning-effort`: Antigravity model ids carry the tier, so Hatch surfaces `medium` and refuses an effort override instead of letting it conflict with the model.
 - `hatch opencode-go <deepseek>` → DeepSeek V4.1 Flash (`opencode-go/deepseek-v4.1-flash`) on the personal OpenCode Go flat-rate plan via Pi; this is what bare `hatch deepseek` runs. Key `OPENCODE_API_KEY_HATCH` (personal-shell/dev) through the credential helper; registry `~/git/me/registry/opencode-keys.toml`
 - `hatch openrouter <deepseek|glm-5.3-flash>` → OpenRouter models via Pi (explicit only; bare `deepseek` no longer resolves here)
-- `hatch expert` → one synchronous Responses API consultation (default model: `DefaultModel` in `internal/expert/expert.go`) with web search on by default, not an agent
 - Raw `-b codex` / `-b cursor` still invoke the underlying CLIs directly as escape hatches (the raw `-b bedrock` Claude Code backend is retired; use `hatch bedrock`)
 
 Default tiers: `opus` (Claude Opus 5.5) for Claude (supersedes `sonnet`/`fable` for most work as of 2026-09-22), `astra` for OpenAI (Bedrock by default); `sol` is the cost-balanced coding choice, `terra` the fast/vision/writing choice, and `luna` high-volume. GPT-6.2 Astra and GPT-6.2 Sol default to `medium` and support `low|medium|high|xhigh|max` (not `none`); GPT-6.1 Terra and GPT-6 Luna also accept `none`. `fable` (Fable 5.2) only when always-on adaptive thinking is wanted. **Anthropic routing is by who pays:** personal repos (Zerg, Longhouse, personal infra) → `hatch opus|sonnet` (Max subscription); Zeta/employer repos → `hatch bedrock opus|sonnet` (AWS SSO). Neither route falls back to the other. **OpenAI routing is by who pays:** Zeta/employer work → `hatch bedrock astra|sol|terra|luna` (bare aliases resolve there); personal work → `hatch codex <alias>` on the personal OpenAI account. Bedrock hosts both Claude and OpenAI models. **An explicitly named surface always beats this routing:** `hatch bedrock astra` is never silently replaced by `hatch codex astra` (the aliases collide across both surfaces, so the surface word decides the account). **Gemini routing is also by who pays:** personal → `hatch neon|carbon|hydrogen` (Google AI Ultra via the Antigravity CLI, `agy`); Zeta/employer → `hatch cursor gemini-4-carbon` (Cursor subscription).
 `deepseek` (OpenCode Go) and `openrouter glm-5.3-flash` are the default non-OpenAI/non-Anthropic choices.
 
 Agent runs target a concise result within ~15 minutes and have a default 30
-minute hard timeout. `hatch expert` stays at 15 minutes because its background
-response is server-persisted. Do not wrap normal `hatch` calls in short outer
+minute hard timeout. Do not wrap normal `hatch` calls in short outer
 shell timeouts.
 
 ```bash
@@ -110,7 +108,7 @@ enforces it.
 Follow-ups: `hatch --resume <run-id> "task"` (also `hatch <model> --resume <run-id> ...`) continues any finished Hatch run on any provider by replaying that run's request and answer from the run store into a fresh run (`internal/run/followup.go`). Native provider sessions are not used (surfaced runs are ephemeral by design, so they cannot be resumed). Model, harness, effort and cwd inherit from the prior run. Zeta (bedrock, cursor) and personal runs never cross (`provider.SurfaceAccount`). Every result has a `follow_up` field. Flags a backend would silently ignore are rejected (`checkFlagSupport`).
 
 Machine callers:
-- non-interactive agent runs default to JSON output and automation mode; `expert` requires explicit `--json`
+- non-interactive agent runs default to JSON output and automation mode
 - agent prompts automatically receive a bounded-run contract: stay within scope,
   investigate proportionally, synthesize once evidence is sufficient
 - to make tests or subprocesses fail fast instead of loading secrets from the local helper, leave `HATCH_CREDENTIAL_HELPER` unset and point `XDG_CONFIG_HOME` at an empty directory
@@ -123,7 +121,7 @@ Machine callers:
 ## Architecture
 
 ```
-cmd/hatch → internal/cli → internal/run.Coordinator → provider process or Expert HTTP
+cmd/hatch → internal/cli → internal/run.Coordinator → provider process
                                   ↓
                           content-addressed RunStore
                                   ↓
@@ -145,7 +143,6 @@ explicit surfaced provider.
 | `internal/run/coordinator.go` | Single execution path and lifecycle ownership |
 | `internal/run/store.go` | Ordered durable artifact commits |
 | `internal/provider/` | Thin provider interpretation and progress adapters |
-| `internal/expert/` | Responses HTTP execution and polling |
 | `testdata/contracts/` | Frozen migration ledger and language-neutral process corpus |
 
 ## Conventions
@@ -155,7 +152,7 @@ explicit surfaced provider.
 - **Container-aware** - auto-sets HOME=/tmp for read-only filesystems
 - **Keep the surfaced CLI small** - the `surfaces` map in `internal/cli/parse.go` lists the human/agent-facing entrypoints; raw backend flags are escape hatches
 - **Do not leak internal runtime nouns into the public contract** - `pi` is an implementation detail, not part of the default user/agent mental model
-- **Machine callers should not remember flags** - non-interactive agent runs default to JSON output + automation mode; `expert` retains explicit `--json` selection
+- **Machine callers should not remember flags** - non-interactive agent runs default to JSON output + automation mode
 - **Nested Hatch is permitted, but bounded** - a surfaced run may launch a small number of narrowly scoped child `hatch` runs for parallel/independent subwork. Children need deadlines, recursion requires explicit authorization, and the parent synthesizes surviving results instead of waiting indefinitely for a child.
 
 ## Gotchas
@@ -179,6 +176,7 @@ explicit surfaced provider.
 
 - (2026-09-29) [process cleanup] A run left an orphaned `cargo test`: OpenCode spawned each bash command detached, so killing the run's process group never reached it. The kill now also takes descendants (process-table walk before the kill) and any survivor carrying the run's `HATCH_RUN_ID` (`ps -E` on macOS, `/proc/*/environ` on Linux), on timeout, cancellation and after a normal exit.
 - (2026-12-04) [harness] `--harness` removed (now a config error that says why): callers name the surface (who pays) and the model, and Hatch picks the runtime per alias (`ModelSpec.Backend`, `provider.AliasBackend`). Before, agents reached for `--harness omp` whenever Pi's catalog lagged. Pi runs every Bedrock, Codex, OpenCode Go and OpenRouter alias except `bedrock fable`, which runs on Oh My Pi: Pi 0.85.1 and 1.8.0 both get `data retention mode 'default' is not available for this model` from Zeta's Bedrock for Fable 5.2, while OMP 19.4.3 succeeds with the same profile, region and model id. Not the cause, checked: the account's us-east-1 mode is `provider_data_share` (which permits Fable), Pi's request body (with or without the `thinking-binding-controls` beta), and the region Pi calls (us-east-1, us-east-2, us-west-2 all fail). Pi 1.8.0 also hangs in `--print` mode whenever an extension is loaded with `-e`, so do not upgrade cinder's Pi until that is fixed: Hatch's DCG guard is an extension. Hatch declares Bedrock GPT-6.2 and Fable 5.2 in the per-run `models.json` so Pi 0.85.1 can run them. VERSION 0.3.14.
+- (2026-12-04) [expert] `hatch expert` removed (David: no longer used, and it needed an OpenAI API key). It now fails as a config error and runs nothing. The coordinator's HTTP execution path (`ExecuteHTTP`) went with it; old expert and HTTP run records stay readable through `hatch runs`. The older `[expert]` learnings below are history.
 - (2026-12-04) [effort] Every model's default effort is `medium`, or `high` when it has no medium (David). Claude and Bedrock Claude moved off `low`. Before, DeepSeek, GLM and other Pi models without a Hatch default recorded `unsupported` but ran at the user's Pi `defaultThinkingLevel` (`high`), and an explicit level the model lacked was accepted and rounded up by Pi (`clampThinkingLevel`): DeepSeek `medium` ran at `high`, `none` still thought at `low`. Now `piModelEfforts` (`internal/provider/efforts.go`) lists each surfaced Pi/OMP model's efforts, Hatch writes the full `thinkingLevelMap` (all seven keys, since Pi merges key by key) into the per-run `models.json`, refuses any other effort before launch, and `hatch catalog --json` shows `efforts`/`default_effort`. `TestPiSendsTheDeclaredEffort` runs the installed Pi against a fake provider and checks the wire value for every level. Pi's own catalog lacks `max` for Bedrock Luna, but Bedrock accepts it (live run). The `codex max` (GPT-5.5) alias is retired. VERSION 0.3.17.
 - (2026-12-04) [models] `astra` and `sol` move to GPT-6.2 on both accounts: Bedrock `global.openai.gpt-6.2-{astra,sol}` and personal `gpt-6.2-{astra,sol}` (checked live: Zeta Bedrock inference profiles; personal org model list). GPT-6.2 has no Terra or Luna, so those stay on 6.1 and 6. The API refuses `none` for both 6.2 models and accepts `low|medium|high|xhigh|max`. New `hatch bedrock fable` (`global.anthropic.claude-fable-5-2`, explicit only, so bare `fable` stays personal). `hatch expert` defaults to `gpt-6.2-sol`.
 - (2026-11-23) [read-only] `--read-only` removed (David). Each backend enforced it differently (Gemini kept web search, Pi lost every tool but file reads), and a review is just a prompt: an agent asked to review reviews.

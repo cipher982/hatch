@@ -88,8 +88,7 @@ stdout and stderr remain on disk. `--max-output-bytes` accepts 256–32768 bytes
 subject to a 64 KiB encoded invocation-response limit. Error and stderr previews
 are bounded separately. A successful process may still conclude that a review
 is on hold; execution status is not an approval verdict.
-`expert` keeps text output unless `--json` is explicit; non-interactive agent
-invocations default to JSON.
+Non-interactive invocations default to JSON.
 Text mode prints answers only on success; partial failed answers remain in the
 artifact and are available through `runs read`.
 
@@ -142,7 +141,6 @@ hatch openrouter glm-5.3-flash "Fix the failing tests"
 | `hatch gemini <neon\|carbon\|hydrogen>` | Google Antigravity CLI (`agy`) with `gemini-4-{neon,carbon,hydrogen}-medium` on the personal Google AI Ultra subscription |
 | `hatch opencode-go <deepseek>` | Pi with the OpenCode Go plan (`deepseek` = V4.1 Flash; bare `hatch deepseek` runs this) |
 | `hatch openrouter <deepseek\|glm-5.3-flash>` | Pi with an OpenRouter model alias (`deepseek` = V4.1 Flash 1017, pinned to the DeepSeek upstream) |
-| `hatch expert` | One synchronous OpenAI Responses API consultation |
 
 The model aliases are intentionally small and opinionated. For raw or
 backend-specific options, use `hatch --advanced-help`.
@@ -308,7 +306,7 @@ Install and authenticate the relevant native CLI first:
 - `pi` for the Bedrock, Codex, OpenCode Go and OpenRouter surfaces, and `omp`
   for `hatch bedrock fable`
 - `agy` for the Gemini surface (Google Antigravity CLI)
-- an `OPENAI_API_KEY` for Codex and Expert, or an `OPENROUTER_API_KEY` for
+- an `OPENAI_API_KEY` for Codex, or an `OPENROUTER_API_KEY` for
   OpenRouter; Cursor login or `CURSOR_API_KEY` for Cursor
 
 Then make a call. When stdout is not a terminal, Hatch automatically emits one

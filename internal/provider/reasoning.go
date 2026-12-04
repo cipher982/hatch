@@ -71,8 +71,6 @@ func ResolveReasoning(backend, model, requested string) (ReasoningPolicy, error)
 		return resolveClaudeReasoning(requested)
 	case "codex":
 		return resolveNativeReasoning("Codex", requested, model)
-	case "expert":
-		return resolveNativeReasoning("Expert", requested, model)
 	case "pi", "omp":
 		return resolvePiReasoning(backend, model, requested)
 	case "cursor":

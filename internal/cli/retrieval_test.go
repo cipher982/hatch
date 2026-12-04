@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -10,7 +9,6 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/cipher982/hatch/internal/expert"
 	runner "github.com/cipher982/hatch/internal/run"
 )
 
@@ -151,58 +149,6 @@ func TestCLIConfigErrorsAreBounded(t *testing.T) {
 	}
 }
 
-func TestExpertTextOutputRequiresExplicitJSON(t *testing.T) {
-	var pipedOut, pipedErr bytes.Buffer
-	if exit := runExpert(context.Background(), []string{"--max-output-bytes", "1", "question"}, bytes.NewReader(nil), &pipedOut, &pipedErr); exit == 0 {
-		t.Fatal("invalid piped expert request unexpectedly succeeded")
-	}
-	if pipedOut.Len() != 0 || !strings.HasPrefix(pipedErr.String(), "Error:") {
-		t.Fatalf("piped expert selected JSON: stdout=%q stderr=%q", pipedOut.String(), pipedErr.String())
-	}
-	t.Setenv("HATCH_EXPERT_MODEL", "")
-	request, err := parseExpert([]string{"question"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if request.JSON || request.Model != "gpt-6.2-sol" {
-		t.Fatalf("expert defaults = model:%q JSON:%t, want GPT-6.2 Sol and text output", request.Model, request.JSON)
-	}
-	var stdout, stderr bytes.Buffer
-	if exit := renderExpertResult(expert.Result{OK: true, Output: "answer"}, 8192, request.JSON, &stdout, &stderr); exit != 0 {
-		t.Fatalf("exit=%d stderr=%s", exit, stderr.String())
-	}
-	if stdout.String() != "answer\n" {
-		t.Fatalf("text output = %q", stdout.String())
-	}
-}
-
-func TestExpertJSONRetainsOrdinaryCitationMetadata(t *testing.T) {
-	largeError := strings.Repeat("provider diagnostic ", 10000)
-	result := expert.Result{
-		OK: true, Output: "answer",
-		Citations: []map[string]any{{"title": "A useful source", "url": "https://example.test/a"}},
-		Sources:   []map[string]any{{"name": "example"}},
-		Usage:     map[string]any{"input_tokens": float64(12), "output_tokens": float64(8)},
-		Run:       &runner.Manifest{RunID: "expert-metadata", Result: runner.Result{Error: &largeError}},
-	}
-	var stdout, stderr bytes.Buffer
-	if exit := renderExpertResult(result, 8192, true, &stdout, &stderr); exit != 0 {
-		t.Fatalf("exit=%d stderr=%s", exit, stderr.String())
-	}
-	var payload struct {
-		Citations []map[string]any `json:"citations"`
-		Sources   []map[string]any `json:"sources"`
-		Usage     map[string]any   `json:"usage"`
-	}
-	if err := json.Unmarshal(stdout.Bytes(), &payload); err != nil {
-		t.Fatal(err)
-	}
-	if len(payload.Citations) != 1 || payload.Citations[0]["title"] != "A useful source" ||
-		len(payload.Sources) != 1 || payload.Usage["input_tokens"] != float64(12) {
-		t.Fatalf("metadata was clipped: %#v", payload)
-	}
-}
-
 func TestFailedTextInvocationDoesNotEmitPartialAnswer(t *testing.T) {
 	message := "provider failed"
 	result := runner.PublicResult{Status: "error", Output: "unfinished answer", Error: &message, ExitCode: 7}
@@ -212,31 +158,6 @@ func TestFailedTextInvocationDoesNotEmitPartialAnswer(t *testing.T) {
 	}
 	if stdout.Len() != 0 || !strings.Contains(stderr.String(), message) {
 		t.Fatalf("failed text output changed: stdout=%q stderr=%q", stdout.String(), stderr.String())
-	}
-}
-
-func TestExpertOversizedMetadataDoesNotEvictOtherFields(t *testing.T) {
-	result := expert.Result{
-		OK: true, Output: "answer",
-		Citations: []map[string]any{{"text": strings.Repeat("citation-", 3000)}},
-		Sources:   []map[string]any{{"name": "retained source"}},
-		Usage:     map[string]any{"total_tokens": float64(20)},
-	}
-	var stdout, stderr bytes.Buffer
-	if exit := renderExpertResult(result, 8192, true, &stdout, &stderr); exit != 0 {
-		t.Fatalf("exit=%d stderr=%s", exit, stderr.String())
-	}
-	var payload struct {
-		Citations []map[string]any `json:"citations"`
-		Sources   []map[string]any `json:"sources"`
-		Usage     map[string]any   `json:"usage"`
-	}
-	if err := json.Unmarshal(stdout.Bytes(), &payload); err != nil {
-		t.Fatal(err)
-	}
-	if payload.Citations != nil || len(payload.Sources) != 1 || payload.Sources[0]["name"] != "retained source" ||
-		payload.Usage["total_tokens"] != float64(20) {
-		t.Fatalf("oversized citation evicted useful metadata: %#v", payload)
 	}
 }
 
